@@ -580,3 +580,43 @@ a.btn.breit { justify-content: center; box-sizing: border-box; }
 
 /* Zwischenstand in der Fokus-Leiste */
 .zuruf .zw { display: block; margin-top: 2px; font-weight: 600; }
+
+/* ---------- 5 und 6 Spieler: kompakte Tafel (3 nebeneinander, 2 Reihen) ---------- */
+.tafel.n5, .tafel.n6 { --n: 3; gap: 4px; }
+.tafel.n5 .sp-letzte, .tafel.n6 .sp-letzte, .tafel.n5 .sp-info, .tafel.n6 .sp-info, .tafel.n5 .sp-spiel, .tafel.n6 .sp-spiel { display: none; }
+.tafel.n5 .spieler, .tafel.n6 .spieler { padding: 2px 6px; }
+.tafel.n5 .sp-rest, .tafel.n6 .sp-rest { font-size: 22px; }
+
+/* ---------- Turnier ---------- */
+.turnier-zeile { font-size: 12px; color: var(--akzent); font-weight: 700; text-align: center; margin-bottom: 4px; }
+.turnier-wer { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.turnier-wer .btn { flex: 0 0 auto; }
+.turnier .los:disabled { opacity: .45; }
+.turnier-tipp p { margin: 4px 0 8px; }
+.turnier-tipp .btn { width: 100%; }
+.turnier-jetzt { background: var(--fl); border: 2px solid var(--akzent); border-radius: 14px; padding: 12px; margin: 8px 0 14px; display: flex; flex-direction: column; gap: 6px; text-align: center; }
+.turnier-jetzt > small:first-child { color: var(--akzent); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.turnier-jetzt .paar { font-size: 22px; line-height: 1.25; }
+.turnier-jetzt .paar span { color: var(--leise); font-size: 15px; margin: 0 4px; }
+.turnier-jetzt .btn.gross { flex: none; }
+.turnier-jetzt .klein-btn { align-self: center; padding: 6px 14px; font-size: 14px; }
+.turnier-jetzt .danach { margin: 4px 0 0; font-size: 14px; color: var(--leise); }
+.turnier-jetzt .danach b { color: var(--text); }
+.leise { color: var(--leise); font-weight: 400; }
+.turnier-tabelle { width: 100%; border-collapse: collapse; font-size: 15px; }
+.turnier-tabelle th, .turnier-tabelle td { padding: 6px 4px; text-align: center; border-bottom: 1px solid var(--fl2); }
+.turnier-tabelle th { color: var(--leise); font-weight: 600; font-size: 13px; }
+.turnier-tabelle .links { text-align: left; }
+.turnier-tabelle tbody tr:first-child td { color: var(--akzent); }
+.turnier-partien { list-style: none; padding: 0; margin: 0; }
+.turnier-partien li, .baum-partie { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; padding: 6px 8px; background: var(--fl); border-radius: 8px; margin-bottom: 4px; }
+.turnier-partien li > span:first-child, .baum-partie > span:first-child { text-align: right; }
+.turnier-partien li.offen, .baum-partie.offen { opacity: .7; }
+.turnier-partien b, .baum-partie b { min-width: 48px; text-align: center; }
+.baum-partie > b { color: var(--leise); font-weight: 600; }
+.sieg { font-weight: 800; color: var(--akzent); }
+.turnier-baum .runde h3 { margin: 12px 0 6px; }
+.turnier-sieger { background: #2e2a14; border: 1px solid #5a4d16; border-radius: 14px; padding: 12px 14px; margin: 8px 0 14px; }
+.turnier-sieger h3 { margin: 0 0 8px; }
+.turnier-sieger ol { list-style: none; padding: 0; margin: 0 0 8px; font-size: 18px; line-height: 1.6; }
+.turnier-sieger .rekorde p { margin: 2px 0; }

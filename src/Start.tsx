@@ -3,6 +3,7 @@ import { zielLabel } from './board';
 import { RUNDE, trainingsVorschlag, type Fuehrung } from './fuehrung';
 import { SpielerLeiste } from './SpielerWahl';
 import { dartsVon, type Aufnahme, type Match, type SpielArt } from './speicher';
+import { istFertig, type Turnier } from './turnier';
 
 export type Reiter = 'training' | 'spiele' | 'liga' | 'statistik' | 'tipps';
 
@@ -17,6 +18,9 @@ interface Props {
   onSpieler: () => void;
   fuehrung: Fuehrung | null;
   onFuehrung: (f: Fuehrung) => void;
+  turnier?: Turnier | null;
+  onTurnier?: () => void;
+  onTurnierNeu?: () => void;
 }
 
 const NAME: Record<SpielArt, (m: Match) => string> = {
@@ -42,8 +46,9 @@ function Kachel({ titel, text, onClick }: { titel: string; text: string; onClick
   );
 }
 
-export function Start({ reiter, matches, onTraining, onNeu, onWeiter, aufnahmen, ich, onSpieler, fuehrung, onFuehrung }: Props) {
-  const laufend = GRUPPE[reiter].filter((a) => matches[a]);
+export function Start({ reiter, matches, onTraining, onNeu, onWeiter, aufnahmen, ich, onSpieler, fuehrung, onFuehrung, turnier, onTurnier, onTurnierNeu }: Props) {
+  // Turnier-Partien laufen über die Turnier-Kachel, nicht als eigenes „501 fortsetzen“
+  const laufend = GRUPPE[reiter].filter((a) => matches[a] && !(turnier && matches[a]!.turnier?.id === turnier.id));
   const v = reiter === 'training' ? trainingsVorschlag(dartsVon(aufnahmen.filter((a) => !a.bot), ich)) : null;
   return (
     <div className="seite start">
@@ -79,6 +84,13 @@ export function Start({ reiter, matches, onTraining, onNeu, onWeiter, aufnahmen,
         );
       })}
 
+      {reiter === 'spiele' && turnier && (
+        <button className="kachel weiter" onClick={onTurnier}>
+          <b>▶ 🏆 Turnier {istFertig(turnier) ? 'ansehen – Siegerehrung' : 'fortsetzen'}</b>
+          <span>{turnier.spieler.length} Spieler · {turnier.partien.filter((p) => p.b !== null && p.sieger !== null).length} von {turnier.art === 'liga' ? turnier.partien.length : turnier.spieler.length - 1} Partien gespielt</span>
+        </button>
+      )}
+
       {reiter === 'training' ? (
         <div className="kacheln">
           <Kachel titel="Zieltraining" text="Ein Ziel wählen, werfen, Treffer antippen" onClick={onTraining} />
@@ -88,7 +100,8 @@ export function Start({ reiter, matches, onTraining, onNeu, onWeiter, aufnahmen,
         </div>
       ) : (
         <div className="kacheln">
-          <Kachel titel="501 / 301" text="Allein oder bis zu 4 Spieler, mit Checkout-Vorschlägen" onClick={() => onNeu('x01')} />
+          <Kachel titel="501 / 301" text="Allein oder bis zu 6 Spieler, mit Checkout-Vorschlägen" onClick={() => onNeu('x01')} />
+          <Kachel titel="🏆 Turnier" text="Ab 3 Spielern: Paarungen, Tabelle und Sieger macht die App" onClick={() => onTurnierNeu?.()} />
           <Kachel titel="Cricket" text="15–20 und Bull schließen und punkten" onClick={() => onNeu('cricket')} />
           <Kachel titel="Halve-It" text="9 Runden mit festem Ziel – kein Treffer halbiert die Punkte" onClick={() => onNeu('halveit')} />
         </div>

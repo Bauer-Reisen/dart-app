@@ -40,7 +40,9 @@ const TITEL: Record<SpielArt, string> = {
 const OPTION_START: Partial<Record<SpielArt, string>> = { atc: 'jedes', doppel: 'finish' };
 const DOPPEL_WAHL = ['D20', 'D16', 'D8', 'D10', 'D18', 'D12', 'D4', 'D2', 'Bull'];
 
-export function SpielNeu({ art, onStart, onAbbruch, ich = ICH, bekannte = [] }: { art: SpielArt; onStart: (m: X01Match) => void; onAbbruch: () => void; ich?: string; bekannte?: string[] }) {
+export const MAX_SPIELER = 6;
+
+export function SpielNeu({ art, onStart, onAbbruch, onTurnier, ich = ICH, bekannte = [] }: { art: SpielArt; onStart: (m: X01Match) => void; onAbbruch: () => void; onTurnier?: (namen: string[]) => void; ich?: string; bekannte?: string[] }) {
   // Wer gerade wirft, steht vorne; die übrigen Namen vom letzten Spiel bleiben
   const [namen, setNamen] = useState<string[]>(() => {
     try {
@@ -86,7 +88,7 @@ export function SpielNeu({ art, onStart, onAbbruch, ich = ICH, bekannte = [] }: 
   }
   const stimmListe = stimmen(ansage);
   const mitComputer = art === 'x01' && extra.computer;
-  const maxSpieler = mitComputer ? 3 : 4;
+  const maxSpieler = mitComputer ? MAX_SPIELER - 1 : MAX_SPIELER;
 
   const [option, setOption] = useState<string | undefined>(() => {
     try { return localStorage.getItem(`dart-${art}-option`) ?? OPTION_START[art]; } catch { return OPTION_START[art]; }
@@ -286,6 +288,14 @@ export function SpielNeu({ art, onStart, onAbbruch, ich = ICH, bekannte = [] }: 
         </div>
       )}
 
+      {art === 'x01' && !mitComputer && onTurnier && namen.filter((x) => x.trim()).length >= 5 && (
+        <div className="hinweis turnier-tipp">
+          <b>Ihr seid viele – lieber ein Turnier?</b>
+          <p>Mit {namen.filter((x) => x.trim()).length} Spielern wartet jeder lange auf seinen nächsten Wurf. Im Turnier spielen immer zwei gegeneinander, die App macht die Paarungen und führt die Tabelle.</p>
+          <button className="btn gross" onClick={() => onTurnier(namen.filter((x) => x.trim()))}>🏆 Als Turnier spielen</button>
+        </div>
+      )}
+
       <button className="btn gross los" onClick={los}>Spiel starten</button>
     </div>
   );
@@ -301,6 +311,8 @@ interface Props {
   letzteEntfernen: (pruef: (a: Aufnahme) => boolean, mitBot?: boolean) => Aufnahme | null;
   onMenu: () => void;
   aendern?: (start: number, spieler: string, patch: Partial<Aufnahme>) => void;
+  /** Turnier-Partie fertig: Ergebnis eintragen und zurück zur Übersicht. */
+  onTurnierFertig?: (legs: [number, number], legIds: string[]) => void;
 }
 
 const hits = (d: Dart[]) => d.map((x) => x.hit);
@@ -312,7 +324,7 @@ function standVon(match: X01Match, legId: string, starter: number, aufnahmen: Au
   return { legAuf, stand: legStand(match.spieler.length, starter, regeln, legAuf.map((a) => ({ hits: hits(a.darts) }))) };
 }
 
-export function X01Spiel({ match, setMatch, aufnahmen, hinzufuegen, letzteEntfernen, onMenu, aendern }: Props) {
+export function X01Spiel({ match, setMatch, aufnahmen, hinzufuegen, letzteEntfernen, onMenu, aendern, onTurnierFertig }: Props) {
   // Nach einer Aufnahme mit Doppel-Chance: „Wie viele Darts aufs Doppel?“ (Schätzung vorausgewählt)
   const [frage, setFrage] = useState<(DoppelFrage & { start: number; spieler: string; wahl: number | null }) | null>(null);
   const n = match.spieler.length;
@@ -470,6 +482,7 @@ export function X01Spiel({ match, setMatch, aufnahmen, hinzufuegen, letzteEntfer
 
   const oben = (
     <>
+    {match.turnier && <div className="turnier-zeile">🏆 Turnier · {match.turnier.runde}</div>}
     <div className={'tafel n' + n}>
       {match.spieler.map((name, i) => {
         const av = average(stand.punkte[i], stand.darts[i]);
@@ -538,11 +551,19 @@ export function X01Spiel({ match, setMatch, aufnahmen, hinzufuegen, letzteEntfer
           {match.spieler.map((_, i) => (
             <p key={i}>{bot?.platz === i ? `Computer (eingestellt Ø ${bot.avg})` : match.spieler[i]}: Ø <b>{matchAvg(i)?.toFixed(1) ?? '–'}</b></p>
           ))}
+          {match.turnier && onTurnierFertig ? (
+            <div className="ende-knoepfe">
+              <button className="btn gross an" onClick={() => onTurnierFertig([legsGewonnen[0], legsGewonnen[1]], match.legs.map((l) => l.id))}>🏆 Zur Turnier-Übersicht</button>
+              <button className="btn gross" onClick={e.rueckgaengig}>↶ Letzten Dart zurück</button>
+            </div>
+          ) : (
           <div className="ende-knoepfe">
             <button className="btn gross an" onClick={() => { merken(); neuesMatch(); }}>Neues Spiel</button>
             <button className="btn gross" onClick={e.rueckgaengig}>↶ Letzten Dart zurück</button>
             <button className="btn gross" onClick={() => { merken(); setMatch(null); onMenu(); }}>Beenden</button>
           </div>
+          )}
+          {match.turnier && <p className="info klein">Das Ergebnis trägt die App selbst ins Turnier ein.</p>}
         </div>
       </div>
     );
@@ -567,7 +588,10 @@ export function X01Spiel({ match, setMatch, aufnahmen, hinzufuegen, letzteEntfer
               Nächstes Leg
             </button>
             <button className="btn gross" onClick={e.rueckgaengig}>↶ Letzten Dart zurück</button>
-            <button className="btn gross" onClick={() => { setMatch(null); onMenu(); }}>Spiel beenden</button>
+            <button className="btn gross" onClick={() => {
+              if (match.turnier && !confirm('Partie abbrechen? Sie bleibt im Turnier offen und kann später neu gespielt werden.')) return;
+              setMatch(null); onMenu();
+            }}>{match.turnier ? 'Partie abbrechen' : 'Spiel beenden'}</button>
           </div>
         </div>
       </div>

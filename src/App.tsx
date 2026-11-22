@@ -10,15 +10,19 @@ import { Liga } from './LigaSeite';
 import { CricketSpiel } from './SpielCricket';
 import { HalveItSpiel } from './SpielHalveIt';
 import { AtcSpiel, BobsSpiel, DoppelSpiel } from './SpielUebungen';
-import { ICH, laden, zielBereinigen, matchLaden, matchSpeichern, speichern, type Aufnahme, type Match, type SpielArt } from './speicher';
+import { ICH, neueId, laden, zielBereinigen, matchLaden, matchSpeichern, speichern, type Aufnahme, type Match, type SpielArt } from './speicher';
 import { alleSpieler, matchUmbenennen, spielerLaden, spielerSpeichern, umbenennen, type SpielerStand } from './spieler';
 import { SpielerFenster } from './SpielerWahl';
 import { fuehrungLaden, fuehrungSpeichern, type Fuehrung } from './fuehrung';
 import { LEER, ligaAlle, ligaAlleSetzen, ligaUmbenennen } from './liga';
+import { TurnierAnsicht, TurnierNeu } from './TurnierSeite';
+import { ergebnisEintragen, rundenName, spaeterSpielen, turnierLaden, turnierSpeichern, type Partie, type Turnier } from './turnier';
 
 type Ansicht =
   | { seite: 'start' | 'training' }
-  | { seite: 'neu' | 'spiel'; art: SpielArt };
+  | { seite: 'neu' | 'spiel'; art: SpielArt }
+  | { seite: 'turnier' }
+  | { seite: 'turnierNeu'; namen?: string[] };
 
 export function App() {
   const [aufnahmen, setAufnahmen] = useState<Aufnahme[]>(() => laden());
@@ -32,6 +36,8 @@ export function App() {
   }));
   const [ansicht, setAnsicht] = useState<Ansicht>({ seite: 'start' });
   const [rundgang, setRundgang] = useState(false);
+  const [turnier, setTurnierStand] = useState<Turnier | null>(turnierLaden);
+  function turnierSetzen(t: Turnier | null) { setTurnierStand(t); turnierSpeichern(t); }
   const [spieler, setSpielerStand] = useState<SpielerStand>(spielerLaden);
   const [spielerOffen, setSpielerOffen] = useState(false);
   const [fuehrung, setFuehrungState] = useState<Fuehrung | null>(fuehrungLaden);
@@ -128,6 +134,20 @@ export function App() {
 
   const zumStart = () => setAnsicht({ seite: 'start' });
 
+  /** Turnier-Partie als normales 501 starten (oder die laufende fortsetzen). */
+  function partieSpielen(t: Turnier, p: Partie) {
+    const m = matches.x01;
+    if (!(m?.turnier?.partie === p.id)) {
+      if (m && !confirm(m.turnier ? 'Die angefangene Turnier-Partie wird abgebrochen (sie bleibt offen). Weiter?' : 'Dein laufendes 501-Spiel wird dabei beendet. Weiter?')) return;
+      setMatch('x01', {
+        id: neueId(), art: 'x01', spieler: [t.spieler[p.a!], t.spieler[p.b!]], start: t.start, doubleOut: t.doubleOut,
+        legsZiel: t.legsZiel, legs: [{ id: neueId(), starter: 0, gewinner: null }],
+        turnier: { id: t.id, partie: p.id, runde: t.art === 'liga' ? 'Jeder gegen jeden' : rundenName(t, p.runde) },
+      });
+    }
+    setAnsicht({ seite: 'spiel', art: 'x01' });
+  }
+
   function reiterWaehlen(r: Reiter) {
     setReiter(r);
     nachOben();
@@ -151,18 +171,42 @@ export function App() {
   }
   if (ansicht.seite === 'neu') {
     const art = ansicht.art;
-    return <SpielNeu key={art} art={art} ich={ich} bekannte={bekannte} onAbbruch={zumStart} onStart={(m) => { spielerMerken(m.spieler); setMatch(art, m); setAnsicht({ seite: 'spiel', art }); }} />;
+    return <SpielNeu key={art} art={art} ich={ich} bekannte={bekannte} onAbbruch={zumStart}
+      onTurnier={(namen) => {
+        if (turnier && !confirm('Es läuft schon ein Turnier. Ein neues ersetzt es. Weiter?')) return;
+        setAnsicht({ seite: 'turnierNeu', namen });
+      }} onStart={(m) => { spielerMerken(m.spieler); setMatch(art, m); setAnsicht({ seite: 'spiel', art }); }} />;
+  }
+  if (ansicht.seite === 'turnierNeu') {
+    return <TurnierNeu bekannte={bekannte} vorauswahl={ansicht.namen ?? [ich]} onAbbruch={zumStart}
+      onStart={(t) => { spielerMerken(t.spieler); turnierSetzen(t); setAnsicht({ seite: 'turnier' }); }} />;
+  }
+  if (ansicht.seite === 'turnier' && turnier) {
+    const lauf = matches.x01?.turnier?.id === turnier.id ? matches.x01.turnier.partie : null;
+    return <TurnierAnsicht turnier={turnier} aufnahmen={aufnahmen} laufend={lauf} onMenu={zumStart}
+      onSpielen={(p) => partieSpielen(turnier, p)}
+      onSpaeter={(p) => turnierSetzen(spaeterSpielen(turnier, p.id))}
+      onBeenden={() => { if (lauf) setMatch('x01', null); turnierSetzen(null); zumStart(); }} />;
   }
   if (ansicht.seite === 'spiel') {
     const art = ansicht.art;
     const m = matches[art];
     if (m) {
-      const props = { ...gemeinsam, aendern, match: m, setMatch: (x: Match | null) => setMatch(art, x) };
+      const imTurnier = art === 'x01' && !!m.turnier && m.turnier.id === turnier?.id;
+      const props = {
+        ...gemeinsam, aendern, match: m, setMatch: (x: Match | null) => setMatch(art, x),
+        ...(imTurnier ? { onMenu: () => setAnsicht({ seite: 'turnier' }) } : {}),
+      };
       if (art === 'halveit') return <HalveItSpiel key={m.id} {...props} />;
       if (art === 'atc') return <AtcSpiel key={m.id} {...props} />;
       if (art === 'bobs') return <BobsSpiel key={m.id} {...props} />;
       if (art === 'doppel') return <DoppelSpiel key={m.id} {...props} />;
-      return art === 'cricket' ? <CricketSpiel key={m.id} {...props} /> : <X01Spiel key={m.id} {...props} />;
+      if (art === 'cricket') return <CricketSpiel key={m.id} {...props} />;
+      return <X01Spiel key={m.id} {...props} onTurnierFertig={imTurnier && turnier ? (legs, legIds) => {
+        turnierSetzen(ergebnisEintragen(turnier, m.turnier!.partie, legs, legIds));
+        setMatch('x01', null);
+        setAnsicht({ seite: 'turnier' });
+      } : undefined} />;
     }
   }
 
@@ -208,6 +252,9 @@ export function App() {
           onTraining={() => setAnsicht({ seite: 'training' })}
           onNeu={(art) => setAnsicht({ seite: 'neu', art })}
           onWeiter={(art) => setAnsicht({ seite: 'spiel', art })}
+          turnier={turnier}
+          onTurnier={() => setAnsicht(turnier ? { seite: 'turnier' } : { seite: 'turnierNeu' })}
+          onTurnierNeu={() => { if (!turnier || confirm('Es läuft schon ein Turnier. Ein neues ersetzt es. Weiter?')) setAnsicht({ seite: 'turnierNeu' }); }}
         />
       )}
       <Reiterleiste aktiv={reiter} onWahl={reiterWaehlen} />

@@ -135,6 +135,7 @@ export interface Match {
   legs: X01Leg[];
   computer?: { platz: number; avg: number }; // 501 gegen den Computer
   legsZiel?: number; // Match endet, wenn jemand so viele Legs hat (fehlt = offen)
+  turnier?: { id: string; partie: string; runde: string }; // Partie aus einem Turnier
 }
 export type X01Match = Match;
 
