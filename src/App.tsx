@@ -213,7 +213,7 @@ export function App() {
   return (
     <div className="hauptseite">
       {reiter === 'statistik' ? (
-        <Statistik key={ich} aufnahmen={aufnahmen} ich={ich} onErsetzen={alleSetzen} onSpieler={() => setSpielerOffen(true)} />
+        <Statistik key={ich} aufnahmen={aufnahmen} ich={ich} liste={bekannte} onErsetzen={alleSetzen} onSpieler={() => setSpielerOffen(true)} />
       ) : reiter === 'tipps' ? (
         <Tipps onRundgang={() => setRundgang(true)} />
       ) : reiter === 'liga' ? (

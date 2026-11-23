@@ -22,6 +22,15 @@ function setzen(s: Partial<HilfeStand>) {
 // ---------------- Was ist neu? (neueste oben, v = Version des Updates) ----------------
 export const NEUES: { v: string; titel: string; rundgang: KartenId[] | 'klein'; punkte: ReactNode[] }[] = [
   {
+    v: '0.21.0', titel: '📲 Würfe aufs Handy holen',
+    rundgang: ['daten'],
+    punkte: [
+      <>Vom Vereins-Tablet aufs eigene Handy: Auf dem Tablet <b>Statistik → 📲 Würfe weitergeben</b>, auf dem Handy <b>Statistik → 📥 Würfe holen</b> und die Kamera draufhalten.</>,
+      <>Es kommen nur die Würfe des gewählten Spielers mit. Beim nächsten Mal bietet das Tablet nur die neuen an, und doppelte übernimmt das Handy nicht.</>,
+      <>Geht auch als Datei per Mail, AirDrop oder Quick Share.</>,
+    ],
+  },
+  {
     v: '0.20.0', titel: '🏆 Turniermodus',
     rundgang: ['spiele'],
     punkte: [
@@ -243,8 +252,8 @@ export const KARTEN: { id: KartenId; stand: string; icon: string; titel: string;
     text: <>Die <b>Statistik</b> zeigt Average, Doppelquote, Checkout-Quote, deine Doppel im Spiel und dein Trefferbild – oben wählst du <b>Alle</b>, <b>Allein</b> oder <b>In der Gruppe</b>. Darunter steht, <b>was dem Trainer auffällt</b>: ob deine Darts eng oder gestreut liegen, welche Doppel zu dir passen, wie dein 3. Dart ist – jeweils mit Grund und was du probieren kannst. Leuchtet die <b>💡</b>, gibt es einen neuen Hinweis. Oben unter <b>🏆 Bestenliste</b> stehen die Top 10 aller Spieler für 501, 301, Cricket und Halve-It.</>,
   },
   {
-    id: 'daten', stand: '0.3.0', icon: '💾', titel: 'Deine Daten',
-    text: <>Alles bleibt nur auf diesem Gerät, ohne Anmeldung. Unter <b>Statistik → Als Datei sichern</b> machst du ab und zu eine Sicherung. Den Rundgang findest du wieder unter <b>Tipps</b>.</>,
+    id: 'daten', stand: '0.21.0', icon: '💾', titel: 'Deine Daten',
+    text: <>Alles bleibt nur auf diesem Gerät, ohne Anmeldung. Unter <b>Statistik → Als Datei sichern</b> machst du ab und zu eine Sicherung. Würfe von einem anderen Gerät (z. B. dem Vereins-Tablet) holst du mit <b>📲 Würfe weitergeben</b> dort und <b>📥 Würfe holen</b> hier – per QR-Code und Kamera. Den Rundgang findest du wieder unter <b>Tipps</b>.</>,
   },
 ];
 

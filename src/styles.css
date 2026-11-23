@@ -620,3 +620,18 @@ a.btn.breit { justify-content: center; box-sizing: border-box; }
 .turnier-sieger h3 { margin: 0 0 8px; }
 .turnier-sieger ol { list-style: none; padding: 0; margin: 0 0 8px; font-size: 18px; line-height: 1.6; }
 .turnier-sieger .rekorde p { margin: 2px 0; }
+
+/* Würfe weitergeben / holen (QR-Code-Folge) */
+.wahl-box.uebertragen { max-height: 92vh; overflow-y: auto; max-width: 560px; width: 100%; box-sizing: border-box; }
+.uebertragen .ringwahl { flex-wrap: wrap; }
+.uebertragen .ringwahl .btn { min-height: 40px; }
+.qr-knopf { display: block; width: 100%; padding: 0; border: 0; background: none; }
+.qr-gross { display: block; width: min(100%, 62vh, 460px); height: auto; margin: 4px auto 8px; border-radius: 8px; }
+.kamera { position: relative; width: 100%; aspect-ratio: 4 / 3; background: #000; border-radius: 10px; overflow: hidden; margin-bottom: 8px; }
+.kamera video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.kamera-rahmen { position: absolute; inset: 12%; border: 3px solid var(--akzent); border-radius: 12px; pointer-events: none; }
+.teile { display: flex; flex-wrap: wrap; gap: 3px; margin: 4px 0 8px; }
+.teile span { width: 12px; height: 12px; border-radius: 3px; background: var(--fl2); border: 1px solid #444; }
+.teile span.da { background: var(--akzent); border-color: var(--akzent); }
+.warn-text { color: var(--warn); }
+.stats-knoepfe.uebertrag { margin-top: 14px; }

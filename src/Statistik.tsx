@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { gruppenLegs, nachBereich, type Bereich } from './gruppe';
 import { points, zielLabel, type Ziel } from './board';
 import { RUNDEN, rundenName } from './halveit';
@@ -12,6 +12,8 @@ import { TrefferBild } from './TrefferBild';
 import { alsDateiSichern, ausDateiLaden, ICH, type Aufnahme } from './speicher';
 import { ligaAlle, ligaAlleSetzen, type LigaDaten } from './liga';
 import { SpielerLeiste } from './SpielerWahl';
+import { HolenFenster, WeitergebenFenster } from './Uebertragen';
+import { ausDatei, type Paket } from './uebertragung';
 import { auswerten, average } from './x01';
 import { doppelWerte } from './doppel';
 import { MIN_CHANCEN, MIN_DOPPEL, MIN_PUNKTE_AUFN, x01Analyse } from './x01analyse';
@@ -22,6 +24,8 @@ interface Props {
   /** Aktiver Spieler: wird zuerst gezeigt. */
   ich?: string;
   onSpieler?: () => void;
+  /** Alle Spieler auf diesem Gerät (zum Zuordnen geholter Würfe). */
+  liste?: string[];
 }
 
 type Zaehler = Record<Klasse, number> & { wuerfe: number; ziel: Ziel };
@@ -171,7 +175,11 @@ function uebungsWerte(meine: Aufnahme[]) {
   return { doppel, atc, bobs };
 }
 
-export function Statistik({ aufnahmen: alle, onErsetzen, ich = ICH, onSpieler }: Props) {
+export function Statistik({ aufnahmen: alle, onErsetzen, ich = ICH, onSpieler, liste = [ich] }: Props) {
+  const [fenster, setFenster] = useState<null | 'weiter' | 'holen'>(null);
+  const [geholt, setGeholt] = useState<Paket | null>(null);
+  // QR-Leser schon vorladen, damit „Würfe holen“ auch ohne Netz geht (der Offline-Speicher merkt ihn sich)
+  useEffect(() => { const h = setTimeout(() => { import('jsqr').catch(() => {}); }, 3000); return () => clearTimeout(h); }, []);
   const aufnahmen = alle.filter((a) => !a.bot); // Würfe des Computer-Gegners zählen nicht
   const datei = useRef<HTMLInputElement>(null);
   const spieler = ich;
@@ -228,6 +236,9 @@ export function Statistik({ aufnahmen: alle, onErsetzen, ich = ICH, onSpieler }:
     const f = e.target.files?.[0];
     e.target.value = '';
     if (!f) return;
+    // weitergegebene Würfe eines Spielers: hinzufügen statt ersetzen
+    const p = await ausDatei(await f.text());
+    if (p) { setGeholt(p); setFenster('holen'); return; }
     try {
       const { aufnahmen: a, liga } = await ausDateiLaden(f);
       if (confirm(`${a.length} Aufnahmen laden? Die jetzigen Daten werden ersetzt.`)) {
@@ -443,6 +454,18 @@ export function Statistik({ aufnahmen: alle, onErsetzen, ich = ICH, onSpieler }:
         );
       })}
 
+      <h3>Auf ein anderes Gerät</h3>
+      <p className="info klein">Zum Beispiel vom Vereins-Tablet aufs eigene Handy: Auf dem Tablet „Würfe weitergeben“, auf dem Handy „Würfe holen“ – das Handy liest die QR-Codes mit der Kamera. Es kommen nur die Würfe von <b>{ich}</b> mit, schon vorhandene werden nicht doppelt übernommen.</p>
+      <div className="stats-knoepfe uebertrag">
+        <button className="btn" onClick={() => setFenster('weiter')} disabled={!alleMeine.length}>📲 Würfe weitergeben</button>
+        <button className="btn" onClick={() => { setGeholt(null); setFenster('holen'); }}>📥 Würfe holen</button>
+      </div>
+      {fenster === 'weiter' && <WeitergebenFenster alle={alle} name={ich} onZu={() => setFenster(null)} />}
+      {fenster === 'holen' && (
+        <HolenFenster alle={alle} liste={liste} ich={ich} start={geholt} onUebernehmen={onErsetzen} onZu={() => { setFenster(null); setGeholt(null); }} />
+      )}
+
+      <h3>Sicherung</h3>
       <div className="stats-knoepfe">
         <button className="btn" onClick={() => alsDateiSichern(alle, ligaAlle())} disabled={!alle.length}>Als Datei sichern</button>
         <button className="btn" onClick={() => datei.current?.click()}>Datei laden</button>
