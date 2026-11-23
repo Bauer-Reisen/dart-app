@@ -641,3 +641,8 @@ a.btn.breit { justify-content: center; box-sizing: border-box; }
 .ziel-chips .btn { padding: 8px 12px; min-height: 40px; }
 .ziel-chips small { color: var(--leise); font-size: 11px; margin-left: 3px; }
 .karte-zu { margin-left: 8px; background: none; border: 0; color: var(--leise); font-size: 16px; padding: 0 4px; }
+
+/* Statistik: genauere Streuungs-Analyse */
+.streu-analyse { background: var(--fl2); border-radius: 10px; padding: 8px 10px; margin: 6px 0 8px; font-size: 13px; }
+.streu-analyse ul { margin: 4px 0 0; padding-left: 18px; }
+.streu-analyse li { margin: 3px 0; }

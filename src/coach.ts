@@ -10,6 +10,7 @@ import { klasse } from './klassen';
 import type { Aufnahme, Dart } from './speicher';
 import { RAT, richtung, wurfbild, wurfbildTipps, type Richtung } from './tipps';
 import { bilanz, block, zwischenstand, type Block } from './fortschritt';
+import { FORM_TEXT, VERREISSER_AB, streuung, type Richtung8, type Streuung } from './streuung';
 
 export interface CoachTipp {
   id: string;
@@ -91,6 +92,7 @@ export function lageTipps(darts: Dart[], z: Ziel): CoachTipp[] {
   const aus: CoachTipp[] = [];
   const r = hauptRichtung(l);
   const basis = `${l.n} getippte Darts auf ${name}`;
+  const st = streuung(darts, z);
 
   if (l.versetzt && l.streu < ENG) {
     const seitlich = r === 'links' || r === 'rechts';
@@ -123,8 +125,10 @@ export function lageTipps(darts: Dart[], z: Ziel): CoachTipp[] {
     aus.push({
       id: `${name}:weit`, gewicht: 2,
       titel: 'Gut ausgerichtet, aber weit gestreut',
-      warum: `${basis}: Im Schnitt triffst du die Mitte, aber nur die Hälfte liegt innerhalb von ${mm(l.streu)}. Dein Ablauf ändert sich also von Wurf zu Wurf.`,
-      ursache: 'Weit verteilte Darts kommen meist von Griff, Rhythmus oder Stand, die sich zwischen den Würfen ändern – nicht von falschem Zielen.',
+      warum: `${basis}: Im Schnitt triffst du die Mitte, aber nur die Hälfte liegt innerhalb von ${mm(l.streu)}.${weitGrund(st)}`,
+      ursache: st?.herkunft?.art === 'hinstellen'
+        ? 'Der Wurf selbst ist gleichmäßiger, als es aussieht – der ganze Haufen sitzt nur bei jeder Aufnahme woanders. Das kommt vom Hinstellen und Ausrichten.'
+        : 'Weit verteilte Darts kommen meist von kleinen Unterschieden bei Griff, Kraft oder Loslassen – nicht von falschem Zielen. Das passiert auch, wenn du bewusst gleich wirfst.',
       probier: [
         'Jedes Mal derselbe Ablauf: Füße hinstellen, greifen, Arm heben, kurz halten, ausholen, werfen, stehen lassen.',
         'Langsamer werden – Hektik macht jeden Wurf anders.',
@@ -143,26 +147,108 @@ export function lageTipps(darts: Dart[], z: Ziel): CoachTipp[] {
     });
   }
 
-  // Streuform: deutlich mehr in eine Richtung
-  if (l.sy >= 6 && l.sy >= 1.4 * l.sx) {
+  if (st) aus.push(...streuTipps(st, name, basis));
+
+  // Streuform: deutlich mehr in eine Richtung (genauer über die Streuungs-Analyse, sonst grob)
+  const form = st?.form.art;
+  if (st ? form === 'hoehe' : l.sy >= 6 && l.sy >= 1.4 * l.sx) {
     aus.push({
       id: `${name}:form-hoehe`, gewicht: 1.5,
       titel: 'Du streust mehr in der Höhe als zur Seite',
-      warum: `${basis}: in der Höhe etwa ±${mm(l.sy)}, zur Seite nur ±${mm(l.sx)}. Deine Richtung stimmt, die Höhe schwankt.`,
+      warum: `${basis}: in der Höhe etwa ±${mm(st ? st.form.lang : l.sy)}, zur Seite nur ±${mm(st ? st.form.kurz : l.sx)}${st ? ' (ohne Verreißer)' : ''}. Deine Richtung stimmt, die Höhe schwankt.`,
       ursache: 'Schwankende Höhe kommt meist vom Zeitpunkt des Loslassens (früh = hoch, spät = tief) oder von wechselndem Griffdruck.',
       probier: ['Bei jedem Wurf gleich fest greifen – eher locker.', 'Den Arm nach jedem Wurf gleich weit ausstrecken und stehen lassen.'],
       uebung: 'Einfrier-Test: nach jedem Wurf 2 Sekunden stehen bleiben und prüfen, ob der Zeigefinger jedes Mal gleich hoch zeigt.',
       zuruf: 'Gleich fest greifen und den Arm jedes Mal gleich weit ausstrecken.',
     });
-  } else if (l.sx >= 6 && l.sx >= 1.4 * l.sy) {
+  } else if (st ? form === 'seite' : l.sx >= 6 && l.sx >= 1.4 * l.sy) {
     aus.push({
       id: `${name}:form-seite`, gewicht: 1.5,
       titel: 'Du streust mehr zur Seite als in der Höhe',
-      warum: `${basis}: zur Seite etwa ±${mm(l.sx)}, in der Höhe nur ±${mm(l.sy)}. Deine Höhe stimmt, die Richtung schwankt.`,
+      warum: `${basis}: zur Seite etwa ±${mm(st ? st.form.lang : l.sx)}, in der Höhe nur ±${mm(st ? st.form.kurz : l.sy)}${st ? ' (ohne Verreißer)' : ''}. Deine Höhe stimmt, die Richtung schwankt.`,
       ursache: 'Schwankende Richtung kommt meist von der Armlinie: Schulter dreht mit, Ellbogen wandert, oder der Stand ist nicht jedes Mal gleich.',
       probier: ['Schulter, Ellbogen und Fingerspitzen auf einer Linie zum Ziel halten.', 'Oberkörper ruhig – nur der Unterarm bewegt sich.', 'Vorderer Fuß jedes Mal an derselben Stelle.'],
       uebung: 'Augen-zu-Test: in Wurfhaltung 5 Sekunden die Augen schließen. Schwankst du, ist der Stand nicht stabil genug.',
       zuruf: 'Schulter, Ellbogen, Finger auf eine Linie – Oberkörper ruhig.',
+    });
+  }
+  // Lob passt nicht neben Verreißern oder einem wandernden Haufen
+  if (aus.some((t) => t.id.includes(":verreisser:") || t.id.endsWith(":wandert"))) return aus.filter((t) => !t.lob);
+  return aus;
+}
+
+/** Ein Satz, warum die Darts weit liegen – aus der genaueren Analyse. */
+function weitGrund(st: Streuung | null): string {
+  if (!st) return '';
+  const teile: string[] = [];
+  if (st.anteil >= VERREISSER_AB) teile.push(`Ohne die Verreißer liegen 2 von 3 Darts in ${mm(st.kern)}.`);
+  if (st.herkunft?.art === 'hinstellen') teile.push('Innerhalb einer Aufnahme liegen die Darts enger, der Haufen wandert von Aufnahme zu Aufnahme.');
+  else if (st.herkunft?.art === 'wurf') teile.push('Der Haufen bleibt an derselben Stelle – die Streuung entsteht im Wurf selbst.');
+  if (st.form.art !== 'rund') teile.push(`Die Streuung ist ${FORM_TEXT[st.form.art]}.`);
+  return teile.length ? ' ' + teile.join(' ') : '';
+}
+
+type VerreissArt = 'unten' | 'oben' | 'seite';
+const VERREISS_RAT: Record<VerreissArt, { ursache: string; probier: string[]; zuruf: string }> = {
+  unten: {
+    ursache: 'Einzelne Darts, die deutlich tiefer fallen, kommen meist von einem Wurf, der nicht zu Ende geführt wird: Der Arm bricht nach dem Loslassen ab, oder der Dart geht etwas zu spät aus der Hand.',
+    probier: ['Arm nach jedem Wurf ausgestreckt Richtung Ziel stehen lassen, bis der Dart steckt.', 'Bei jedem Dart bewusst gleich fest werfen – nicht „hinlegen“.', 'Nicht hetzen: nach dem Darts-Holen erst ruhig hinstellen.'],
+    zuruf: 'Jeden Wurf zu Ende bringen – Arm ausgestreckt stehen lassen.',
+  },
+  oben: {
+    ursache: 'Einzelne Darts, die deutlich höher gehen, kommen meist von zu frühem Loslassen oder einem Handgelenk, das nachschnippt.',
+    probier: ['Den Dart erst vorn aus den Fingern gleiten lassen.', 'Handgelenk ruhig halten, nicht schnippen.', 'Gleiches Tempo bei allen drei Darts.'],
+    zuruf: 'Dart erst vorn loslassen – Handgelenk ruhig.',
+  },
+  seite: {
+    ursache: 'Einzelne Darts, die zur Seite ausbrechen, kommen meist vom Arm, der beim Wurf aus der Linie zieht: Der Ellbogen wandert nach außen, oder die Schulter dreht mit.',
+    probier: ['Ellbogen beim Wurf an derselben Stelle halten, nur der Unterarm bewegt sich.', 'Oberkörper ruhig – die Schulter dreht nicht mit.', 'Durch das Ziel hindurch werfen, der Finger zeigt danach aufs Ziel.'],
+    zuruf: 'Ellbogen ruhig, Oberkörper ruhig – durchs Ziel werfen.',
+  },
+};
+const verreissArt = (r: Richtung8 | null): VerreissArt | null =>
+  !r ? null : r.includes('unten') ? 'unten' : r.includes('oben') ? 'oben' : 'seite';
+const HAUPT: Record<VerreissArt, Richtung | undefined> = { unten: 'unten', oben: 'oben', seite: undefined };
+
+/** Tipps aus der genaueren Streuungs-Analyse: Verreißer, wandernder Haufen, schräge Streuung. */
+function streuTipps(st: Streuung, name: string, basis: string): CoachTipp[] {
+  const aus: CoachTipp[] = [];
+  if (st.anteil >= VERREISSER_AB) {
+    const art = verreissArt(st.richtung);
+    const rat = art ? VERREISS_RAT[art] : null;
+    const k = Math.max(2, Math.round(1 / st.anteil));
+    aus.push({
+      id: `${name}:verreisser:${st.richtung ?? 'alle'}`, gewicht: st.anteil >= 0.15 ? 2.6 : 2.1,
+      richtung: art ? HAUPT[art] : undefined,
+      titel: st.richtung ? `Guter Normalwurf, aber Verreißer nach ${st.richtung}` : 'Guter Normalwurf, aber einzelne Verreißer',
+      warum: `${basis}: 2 von 3 normalen Darts liegen in ${mm(st.kern)}. Etwa jeder ${k}. Dart liegt aber mehr als ${mm(st.grenze)} daneben${st.richtung ? `, meist nach ${st.richtung}` : ', in verschiedene Richtungen'}. Dein Wurf ist also nicht durchweg unruhig – es sind einzelne Ausrutscher.`,
+      ursache: rat?.ursache ?? 'Verreißer in alle Richtungen kommen meist von Hektik oder nachlassender Konzentration – der Wurf selbst ist in Ordnung.',
+      probier: rat?.probier ?? ['Vor jedem Dart kurz ruhig werden: einmal ausatmen.', 'Gleiches Tempo bei allen drei Darts.', 'Nach einem Verreißer nichts ändern – nur den nächsten Dart wieder in Ruhe werfen.'],
+      uebung: 'Nach jedem Verreißer kurz innehalten: Hast du ihn schon beim Loslassen gespürt? Wenn ja, achte genau auf diesen Moment. Wenn nein, liegt es eher an Hektik oder Müdigkeit.',
+      zuruf: rat?.zuruf ?? 'Vor jedem Dart einmal ruhig ausatmen – gleiches Tempo.',
+    });
+  }
+  const h = st.herkunft;
+  if (h?.art === 'hinstellen' && h.wandern >= 4) {
+    aus.push({
+      id: `${name}:wandert`, gewicht: 2.2,
+      titel: 'Dein Wurf ist gleichmäßig – der Haufen wandert',
+      warum: `${basis} in ${h.besuche} Aufnahmen: Innerhalb einer Aufnahme liegen die Darts in ±${mm(h.innen)}. Von Aufnahme zu Aufnahme verschiebt sich aber der ganze Haufen um etwa ±${mm(h.wandern)}.`,
+      ursache: 'Zwischen zwei Aufnahmen holst du die Darts und stellst dich neu hin. Steht der Fuß, die Schulter oder der Blick dabei jedes Mal ein bisschen anders, landet die ganze Aufnahme woanders – obwohl der Wurf gleich ist.',
+      probier: ['Den vorderen Fuß jedes Mal exakt an dieselbe Stelle setzen (z. B. an einer Markierung oder Fliese).', 'Vor jeder Aufnahme dasselbe kurze Ritual: hinstellen, Ziel anschauen, einmal ausatmen, dann erst werfen.', 'Nach dem Darts-Holen nicht sofort werfen – erst ruhig ausrichten.'],
+      uebung: '10 Aufnahmen mit markiertem Fußpunkt werfen und danach hier schauen, ob der Haufen ruhiger an einer Stelle bleibt.',
+      zuruf: 'Vorderen Fuß jedes Mal genau an dieselbe Stelle setzen.',
+    });
+  }
+  if (st.form.art === 'schraeg-fallend' || st.form.art === 'schraeg-steigend') {
+    aus.push({
+      id: `${name}:form-schraeg`, gewicht: 1.5,
+      titel: 'Deine Streuung liegt schräg',
+      warum: `${basis}: Die normalen Darts streuen ${FORM_TEXT[st.form.art]}, ±${mm(st.form.lang)} entlang und nur ±${mm(st.form.kurz)} quer dazu.`,
+      ursache: 'Eine schräge Streuung entsteht meist, wenn der Unterarm nicht gerade nach vorn geht, sondern leicht kippt oder das Handgelenk beim Wurf dreht.',
+      probier: ['Unterarm gerade auf das Ziel zu bewegen, wie auf einer Schiene.', 'Handgelenk beim Wurf nicht drehen – der Handrücken zeigt immer gleich.', 'Ellbogen unter dem Dart halten, nicht seitlich.'],
+      uebung: 'Langsam in Zeitlupe werfen und im Spiegel oder per Handyvideo prüfen, ob der Unterarm gerade nach vorn geht.',
+      zuruf: 'Unterarm gerade nach vorn – wie auf einer Schiene.',
     });
   }
   return aus;

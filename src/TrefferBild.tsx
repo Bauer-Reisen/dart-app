@@ -4,6 +4,7 @@ import { klasse } from './klassen';
 import { zielPunkt } from './gegner';
 import type { Dart } from './speicher';
 import type { Treffpunkt } from './treffpunkt';
+import type { Streuung } from './streuung';
 
 const FENSTER = 56; // mm Breite des Ausschnitts
 
@@ -17,7 +18,7 @@ function zielFlaeche(z: Ziel): string {
   return sector(r0, r1, a - 9, a + 9);
 }
 
-export function TrefferBild({ darts, ziel, t }: { darts: Dart[]; ziel: Ziel; t: Treffpunkt }) {
+export function TrefferBild({ darts, ziel, t, s }: { darts: Dart[]; ziel: Ziel; t: Treffpunkt; s?: Streuung | null }) {
   const [mx, my] = zielPunkt(ziel);
   const mitP = darts.filter((d) => d.p && !d.frei && sameZiel(d.ziel, ziel)).slice(-150);
   const h = FENSTER / 2;
@@ -36,7 +37,17 @@ export function TrefferBild({ darts, ziel, t }: { darts: Dart[]; ziel: Ziel; t: 
         <circle key={i} cx={d.p![0]} cy={d.p![1]} r={1}
           fill={klasse(ziel, d.hit) === 'treffer' ? '#4cc26b' : '#e0533f'} opacity={0.75} />
       ))}
-      {t.n >= 10 && (
+      {s && s.verreisser.map((q, i) => (
+        <circle key={'v' + i} cx={mx + q[0]} cy={my + q[1]} r={1.9} fill="none" stroke="#fff" strokeWidth={0.45} opacity={0.8} />
+      ))}
+      {s && (
+        <g stroke="#fff" strokeWidth={0.8}>
+          <circle cx={mx + s.mx} cy={my + s.my} r={s.kern} fill="none" strokeDasharray="2 1.5" opacity={0.7} />
+          <line x1={mx + s.mx - 3} y1={my + s.my} x2={mx + s.mx + 3} y2={my + s.my} />
+          <line x1={mx + s.mx} y1={my + s.my - 3} x2={mx + s.mx} y2={my + s.my + 3} />
+        </g>
+      )}
+      {!s && t.n >= 10 && (
         <g stroke="#fff" strokeWidth={0.8}>
           <circle cx={mx + t.dx} cy={my + t.dy} r={t.streuung} fill="none" strokeDasharray="2 1.5" opacity={0.6} />
           <line x1={mx + t.dx - 3} y1={my + t.dy} x2={mx + t.dx + 3} y2={my + t.dy} />

@@ -9,6 +9,7 @@ import { aussage, klasse, nachbarn, type Klasse } from './klassen';
 import { dartfolge, MIN_N, quoteText } from './dartfolge';
 import { treffpunkt, treffpunktText } from './treffpunkt';
 import { TrefferBild } from './TrefferBild';
+import { streuSaetze, streuung } from './streuung';
 import { alsDateiSichern, ausDateiLaden, ICH, type Aufnahme } from './speicher';
 import { ligaAlle, ligaAlleSetzen, type LigaDaten } from './liga';
 import { SpielerLeiste } from './SpielerWahl';
@@ -553,14 +554,23 @@ function DartfolgeZeilen({ f }: { f: ReturnType<typeof dartfolge> }) {
 function TreffpunktZeile({ darts, ziel }: { darts: Parameters<typeof treffpunkt>[0]; ziel: Ziel }) {
   const t = treffpunkt(darts, ziel);
   if (!t) return null;
+  const s = streuung(darts, ziel);
   return (
-    <div className="trefferbild-box">
-      <TrefferBild darts={darts} ziel={ziel} t={t} />
-      <div>
-        <p className="info klein">{treffpunktText(t)}</p>
-        <p className="legende"><span className="g">●</span> Treffer · <span className="r">●</span> daneben · ✚ mittlerer Treffpunkt · ◌ halbe Darts</p>
-        <p className="legende">Ungefähr – so genau, wie du tippst.</p>
+    <>
+      <div className="trefferbild-box">
+        <TrefferBild darts={darts} ziel={ziel} t={t} s={s} />
+        <div>
+          <p className="info klein">{s ? treffpunktText({ ...t, dx: s.mx, dy: s.my }, true) : treffpunktText(t)}</p>
+          <p className="legende"><span className="g">●</span> Treffer · <span className="r">●</span> daneben · ✚ Treffpunkt · ◌ {s ? '2 von 3 normalen Darts' : 'halbe Darts'}{s && s.verreisser.length > 0 && <> · ○ Verreißer</>}</p>
+          <p className="legende">Ungefähr – so genau, wie du tippst.</p>
+        </div>
       </div>
-    </div>
+      {s && (
+        <div className="streu-analyse">
+          <strong>So streust du</strong>
+          <ul>{streuSaetze(s).map((x) => <li key={x.titel}><b>{x.titel}:</b> {x.text}</li>)}</ul>
+        </div>
+      )}
+    </>
   );
 }

@@ -22,6 +22,15 @@ function setzen(s: Partial<HilfeStand>) {
 // ---------------- Was ist neu? (neueste oben, v = Version des Updates) ----------------
 export const NEUES: { v: string; titel: string; rundgang: KartenId[] | 'klein'; punkte: ReactNode[] }[] = [
   {
+    v: '0.23.0', titel: '🔍 Genauere Wurfanalyse',
+    rundgang: ['statistik'],
+    punkte: [
+      <>Unter jedem Trefferbild steht jetzt <b>So streust du</b>: wie groß dein <b>Normalwurf</b> ist, wie oft dir ein <b>Verreißer</b> passiert und in welche Richtung.</>,
+      <>Dazu die <b>Form</b> deiner Streuung und ob sie aus dem <b>Wurf</b> kommt oder vom <b>Hinstellen</b> (der ganze Haufen wandert von Aufnahme zu Aufnahme).</>,
+      <>Die Trainer-Tipps richten sich danach. Im Trefferbild sind Verreißer als helle Ringe markiert.</>,
+    ],
+  },
+  {
     v: '0.22.0', titel: '📊 Statistik kürzer',
     rundgang: ['statistik'],
     punkte: [
@@ -255,8 +264,8 @@ export const KARTEN: { id: KartenId; stand: string; icon: string; titel: string;
     text: <>Spielst du in einer Liga? Verbinde die App mit deiner Liga (Bayerischer Dart-Verband) oder trag Spieltage selbst ein. Dann bekommst du einen Plan bis zum nächsten Spieltag.</>,
   },
   {
-    id: 'statistik', stand: '0.22.0', icon: '📊', titel: 'Statistik und 💡',
-    text: <>Die <b>Statistik</b> zeigt Average, Doppelquote, Checkout-Quote, deine Doppel im Spiel und dein Trefferbild für deine 3 häufigsten Ziele (weitere Ziele tippst du darunter an) – oben wählst du <b>Alle</b>, <b>Allein</b> oder <b>In der Gruppe</b>. Darunter steht, <b>was dem Trainer auffällt</b>: ob deine Darts eng oder gestreut liegen, welche Doppel zu dir passen, wie dein 3. Dart ist – jeweils mit Grund und was du probieren kannst. Leuchtet die <b>💡</b>, gibt es einen neuen Hinweis. Oben unter <b>🏆 Bestenliste</b> stehen die Top 10 aller Spieler für 501, 301, Cricket und Halve-It.</>,
+    id: 'statistik', stand: '0.23.0', icon: '📊', titel: 'Statistik und 💡',
+    text: <>Die <b>Statistik</b> zeigt Average, Doppelquote, Checkout-Quote, deine Doppel im Spiel und dein Trefferbild für deine 3 häufigsten Ziele (weitere Ziele tippst du darunter an). Unter <b>So streust du</b> trennt die App deinen Normalwurf von Verreißern und zeigt, ob die Streuung aus dem Wurf oder vom Hinstellen kommt – oben wählst du <b>Alle</b>, <b>Allein</b> oder <b>In der Gruppe</b>. Darunter steht, <b>was dem Trainer auffällt</b>: ob deine Darts eng oder gestreut liegen, welche Doppel zu dir passen, wie dein 3. Dart ist – jeweils mit Grund und was du probieren kannst. Leuchtet die <b>💡</b>, gibt es einen neuen Hinweis. Oben unter <b>🏆 Bestenliste</b> stehen die Top 10 aller Spieler für 501, 301, Cricket und Halve-It.</>,
   },
   {
     id: 'daten', stand: '0.21.0', icon: '💾', titel: 'Deine Daten',
