@@ -12,6 +12,7 @@ import { TrefferBild } from './TrefferBild';
 import { alsDateiSichern, ausDateiLaden, ICH, type Aufnahme } from './speicher';
 import { ligaAlle, ligaAlleSetzen, type LigaDaten } from './liga';
 import { SpielerLeiste } from './SpielerWahl';
+import { ZielWahl } from './ZielWahl';
 import { HolenFenster, WeitergebenFenster } from './Uebertragen';
 import { ausDatei, type Paket } from './uebertragung';
 import { auswerten, average } from './x01';
@@ -27,6 +28,9 @@ interface Props {
   /** Alle Spieler auf diesem Gerät (zum Zuordnen geholter Würfe). */
   liste?: string[];
 }
+
+/** So viele Ziele zeigt das Trefferbild von selbst (die meistgeworfenen). */
+const TOP = 3;
 
 type Zaehler = Record<Klasse, number> & { wuerfe: number; ziel: Ziel };
 
@@ -178,6 +182,9 @@ function uebungsWerte(meine: Aufnahme[]) {
 export function Statistik({ aufnahmen: alle, onErsetzen, ich = ICH, onSpieler, liste = [ich] }: Props) {
   const [fenster, setFenster] = useState<null | 'weiter' | 'holen'>(null);
   const [geholt, setGeholt] = useState<Paket | null>(null);
+  // Trefferbild: nur die 3 meistgeworfenen Ziele, weitere bei Bedarf
+  const [extra, setExtra] = useState<Ziel[]>([]);
+  const [zielWahl, setZielWahl] = useState(false);
   // QR-Leser schon vorladen, damit „Würfe holen“ auch ohne Netz geht (der Offline-Speicher merkt ihn sich)
   useEffect(() => { const h = setTimeout(() => { import('jsqr').catch(() => {}); }, 3000); return () => clearTimeout(h); }, []);
   const aufnahmen = alle.filter((a) => !a.bot); // Würfe des Computer-Gegners zählen nicht
@@ -207,6 +214,15 @@ export function Statistik({ aufnahmen: alle, onErsetzen, ich = ICH, onSpieler, l
     }
   }
   const zeilen = [...proZiel.values()].sort((a, b) => b.wuerfe - a.wuerfe);
+  const gewaehlt = new Set(extra.map(zielLabel));
+  const extraZeilen = zeilen.slice(TOP).filter((z) => gewaehlt.has(zielLabel(z.ziel)));
+  const ohneDarts = extra.filter((e) => !proZiel.has(zielLabel(e)));
+  const weitere = zeilen.slice(TOP).filter((z) => !gewaehlt.has(zielLabel(z.ziel)));
+  function zeigeZiel(z: Ziel) {
+    const k = zielLabel(z);
+    if (zeilen.slice(0, TOP).some((x) => zielLabel(x.ziel) === k)) return; // steht schon oben
+    setExtra((l) => (l.some((e) => zielLabel(e) === k) ? l : [...l, z]));
+  }
   const meineDarts = meine.flatMap((a) => a.darts);
 
   const x01 = meine.filter((a) => a.modus === 'x01');
@@ -420,17 +436,20 @@ export function Statistik({ aufnahmen: alle, onErsetzen, ich = ICH, onSpieler, l
           {allgemeineTipps(meine).map((t) => <TrainerHinweis key={t.id} t={t} />)}
         </div>
       )}
-      {zeilen.length > 0 && <h3>Trefferbild je Ziel</h3>}
+      {zeilen.length > 0 && <h3>Trefferbild je Ziel{zeilen.length > TOP ? ` – deine ${TOP} häufigsten` : ''}</h3>}
       {zeilen.length > 0 && <p className="info klein">Hier zählen nur Würfe, bei denen die App weiß, wohin du zielst: Training, Übungen, feste Halve-It-Runden und bei 501 der Dart aufs Doppel zum Ausmachen. Cricket und Punkte-Darts bei 501 zählen nicht – da weiß man nie, worauf jemand gerade geht.</p>}
 
-      {zeilen.map((z) => {
+      {[...zeilen.slice(0, TOP), ...extraZeilen].map((z) => {
         const n = z.ziel.seg === 25 ? null : nachbarn(z.ziel.seg);
         const quote = Math.round((z.treffer / z.wuerfe) * 100);
         return (
           <div className="karte" key={zielLabel(z.ziel)}>
             <div className="karte-kopf">
               <strong>Ziel {zielLabel(z.ziel)}</strong>
-              <span>{z.treffer} / {z.wuerfe} getroffen · {quote} %</span>
+              <span>{z.treffer} / {z.wuerfe} getroffen · {quote} %
+                {extra.some((e) => zielLabel(e) === zielLabel(z.ziel)) && (
+                  <button className="karte-zu" onClick={() => setExtra((l) => l.filter((e) => zielLabel(e) !== zielLabel(z.ziel)))} aria-label="Ausblenden">✕</button>
+                )}</span>
             </div>
             {n && (
               <table>
@@ -453,6 +472,27 @@ export function Statistik({ aufnahmen: alle, onErsetzen, ich = ICH, onSpieler, l
           </div>
         );
       })}
+
+      {zeilen.length > 0 && (
+        <div className="weitere-ziele">
+          {ohneDarts.map((z) => (
+            <div className="karte" key={zielLabel(z)}>
+              <div className="karte-kopf"><strong>Ziel {zielLabel(z)}</strong>
+                <button className="karte-zu" onClick={() => setExtra((l) => l.filter((e) => zielLabel(e) !== zielLabel(z)))} aria-label="Ausblenden">✕</button>
+              </div>
+              <p className="info klein">Darauf hast du noch nicht gezielt.</p>
+            </div>
+          ))}
+          {weitere.length > 0 && <p className="info klein">Weitere Ziele ansehen (Würfe):</p>}
+          <div className="ziel-chips">
+            {weitere.slice(0, 8).map((z) => (
+              <button key={zielLabel(z.ziel)} className="btn" onClick={() => zeigeZiel(z.ziel)}>{zielLabel(z.ziel)} <small>{z.wuerfe}</small></button>
+            ))}
+            <button className="btn" onClick={() => setZielWahl(true)}>＋ Anderes Ziel</button>
+          </div>
+        </div>
+      )}
+      {zielWahl && <ZielWahl titel="Welches Ziel ansehen?" aktuell={zeilen[0]?.ziel ?? { seg: 20, ring: 'T' }} onWahl={(z) => { zeigeZiel(z); setZielWahl(false); }} onAbbruch={() => setZielWahl(false)} />}
 
       <h3>Auf ein anderes Gerät</h3>
       <p className="info klein">Zum Beispiel vom Vereins-Tablet aufs eigene Handy: Auf dem Tablet „Würfe weitergeben“, auf dem Handy „Würfe holen“ – das Handy liest die QR-Codes mit der Kamera. Es kommen nur die Würfe von <b>{ich}</b> mit, schon vorhandene werden nicht doppelt übernommen.</p>

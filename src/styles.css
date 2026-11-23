@@ -635,3 +635,9 @@ a.btn.breit { justify-content: center; box-sizing: border-box; }
 .teile span.da { background: var(--akzent); border-color: var(--akzent); }
 .warn-text { color: var(--warn); }
 .stats-knoepfe.uebertrag { margin-top: 14px; }
+
+/* Statistik: weitere Ziele bei Bedarf */
+.ziel-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 14px; }
+.ziel-chips .btn { padding: 8px 12px; min-height: 40px; }
+.ziel-chips small { color: var(--leise); font-size: 11px; margin-left: 3px; }
+.karte-zu { margin-left: 8px; background: none; border: 0; color: var(--leise); font-size: 16px; padding: 0 4px; }
