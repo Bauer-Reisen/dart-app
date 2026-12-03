@@ -3,6 +3,7 @@ import { sameZiel } from './board';
 import { EingabeView, useEingabe } from './Eingabe';
 import { RUNDEN, halveStand, rundenKurz, rundenName, rundenPunkte, rundenZiele, zielFrei } from './halveit';
 import { dartsVon, aufnahmenVon, neueId, type Aufnahme, type Dart, type Match } from './speicher';
+import { naechsterStarter, rausFuersLeg } from './zugfolge';
 
 interface Props {
   match: Match;
@@ -15,21 +16,21 @@ interface Props {
 
 const hits = (d: Dart[]) => d.map((x) => x.hit);
 
-function standVon(n: number, legId: string, starter: number, aufnahmen: Aufnahme[]) {
-  const legAuf = aufnahmen.filter((a) => a.legId === legId);
-  return { legAuf, stand: halveStand(n, starter, legAuf.map((a) => ({ hits: hits(a.darts) }))) };
+function standVon(n: number, l: Match['legs'][number], aufnahmen: Aufnahme[]) {
+  const legAuf = aufnahmen.filter((a) => a.legId === l.id);
+  return { legAuf, stand: halveStand(n, l.starter, legAuf.map((a) => ({ hits: hits(a.darts) })), l.raus) };
 }
 
 export function HalveItSpiel({ match, setMatch, aufnahmen, hinzufuegen, letzteEntfernen, onMenu }: Props) {
   const n = match.spieler.length;
   const leg = match.legs[match.legs.length - 1];
-  const { legAuf, stand } = standVon(n, leg.id, leg.starter, aufnahmen);
+  const { legAuf, stand } = standVon(n, leg, aufnahmen);
   const s = stand.amZug;
   const runde = RUNDEN[stand.runde];
   const ziele = rundenZiele(runde);
 
   const siege = match.spieler.map((_, i) =>
-    match.legs.filter((l) => standVon(n, l.id, l.starter, aufnahmen).stand.gewinner.includes(i)).length,
+    match.legs.filter((l) => standVon(n, l, aufnahmen).stand.gewinner.includes(i)).length,
   );
 
   const e = useEingabe({
@@ -42,7 +43,7 @@ export function HalveItSpiel({ match, setMatch, aufnahmen, hinzufuegen, letzteEn
       // Bei "beliebiges Doppel/Triple" ohne eigene Zielwahl ist das Ziel unbekannt
       const darts = zielFrei(runde) ? d.map((x) => (sameZiel(x.ziel, ziele[0]) ? { ...x, frei: true } : x)) : d;
       const h = hits(d);
-      const nachher = halveStand(n, leg.starter, [...legAuf.map((a) => ({ hits: hits(a.darts) })), { hits: h }]);
+      const nachher = halveStand(n, leg.starter, [...legAuf.map((a) => ({ hits: hits(a.darts) })), { hits: h }], leg.raus);
       hinzufuegen({
         darts,
         start: d[0].t,
@@ -66,10 +67,22 @@ export function HalveItSpiel({ match, setMatch, aufnahmen, hinzufuegen, letzteEn
   const letzte = legAuf[legAuf.length - 1];
   let snack: React.ReactNode = undefined;
   if (letzte && e.zuletzt) {
-    const wer = (leg.starter + legAuf.length - 1) % n;
+    const wer = Math.max(0, match.spieler.indexOf(letzte.spieler ?? ''));
     snack = (letzte.wert ?? 0) > 0
       ? <>{letzte.spieler}: <b>+{letzte.wert}</b> · {stand.punkte[wer]} Punkte</>
       : <><b>Kein Treffer!</b> {letzte.spieler} halbiert auf {stand.punkte[wer]}</>;
+  }
+
+  // Spieler mitten im Spiel rausnehmen (Namen antippen)
+  const draussen = (i: number) => !!match.raus?.includes(i);
+  const aktive = match.spieler.filter((_, i) => !draussen(i)).length;
+  function rausnehmen(i: number) {
+    if (n < 2 || draussen(i) || aktive <= 1 || stand.fertig) return;
+    if (e.darts.length) { alert('Erst die angefangene Aufnahme fertig eintippen.'); return; }
+    const wer = match.spieler[i];
+    if (!confirm(`${wer} aus dem Spiel nehmen?\n\nDie anderen spielen weiter. Was ${wer} bisher geworfen hat, bleibt in der Statistik.`)) return;
+    const legs = match.legs.map((l) => (l.id === leg.id ? { ...l, raus: { ...(l.raus ?? {}), [i]: legAuf.length } } : l));
+    setMatch({ ...match, raus: [...(match.raus ?? []), i], legs });
   }
 
   const oben = (
@@ -85,8 +98,8 @@ export function HalveItSpiel({ match, setMatch, aufnahmen, hinzufuegen, letzteEn
       </thead>
       <tbody>
         {match.spieler.map((name, i) => (
-          <tr key={i} className={i === s && !stand.fertig ? 'amzug' : ''}>
-            <td className="cname">{name}{match.legs.length > 1 || siege[i] ? <span className="legs"> · {siege[i]}</span> : null}</td>
+          <tr key={i} className={(i === s && !stand.fertig ? 'amzug' : '') + (draussen(i) ? ' raus' : '')}>
+            <td className="cname" onClick={() => rausnehmen(i)}>{name}{draussen(i) && ' · raus'}{match.legs.length > 1 || siege[i] ? <span className="legs"> · {siege[i]}</span> : null}</td>
             {RUNDEN.map((_, j) => {
               const v = stand.verlauf[i][j];
               return (
@@ -117,7 +130,7 @@ export function HalveItSpiel({ match, setMatch, aufnahmen, hinzufuegen, letzteEn
               className="btn gross an"
               onClick={() => {
                 e.zuruecksetzen();
-                setMatch({ ...match, legs: [...match.legs, { id: neueId(), starter: (leg.starter + 1) % n, gewinner: null }] });
+                setMatch({ ...match, legs: [...match.legs, { id: neueId(), starter: naechsterStarter(leg.starter, n, match.raus), gewinner: null, raus: rausFuersLeg(match.raus) }] });
               }}
             >
               Nochmal

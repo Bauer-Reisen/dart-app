@@ -1,6 +1,7 @@
 // Regeln für Around the Clock, Bob's 27 und Doppeltraining.
 import type { Hit, Ziel } from './board';
 import { auswerten } from './x01';
+import { folge, type Raus } from './zugfolge';
 
 type Liste = { hits: Hit[] }[];
 
@@ -32,12 +33,13 @@ export interface AtcStand {
   gewinner: number | null;
 }
 
-export function atcStand(n: number, starter: number, aufnahmen: Liste, v: AtcVariante): AtcStand {
+export function atcStand(n: number, starter: number, aufnahmen: Liste, v: AtcVariante, raus?: Raus): AtcStand {
+  const f = folge(starter, n, aufnahmen.length, raus);
   const pos = Array(n).fill(0), darts = Array(n).fill(0), treffer = Array(n).fill(0);
   let gewinner: number | null = null;
   aufnahmen.forEach((a, k) => {
     if (gewinner !== null) return;
-    const s = (starter + k) % n;
+    const s = f[k];
     for (const h of a.hits) {
       darts[s]++;
       if (atcTrifft(v, ATC_FOLGE[pos[s]], h)) {
@@ -47,7 +49,7 @@ export function atcStand(n: number, starter: number, aufnahmen: Liste, v: AtcVar
       }
     }
   });
-  return { pos, darts, treffer, amZug: (starter + aufnahmen.length) % n, gewinner };
+  return { pos, darts, treffer, amZug: f[aufnahmen.length], gewinner };
 }
 
 // ===================== Bob's 27 =====================
@@ -69,7 +71,7 @@ export interface BobStand {
 }
 
 /** Reihum, wer ausgeschieden ist, wird übersprungen. */
-export function bobStand(n: number, starter: number, aufnahmen: Liste): BobStand {
+export function bobStand(n: number, starter: number, aufnahmen: Liste, raus?: Raus): BobStand {
   const punkte = Array(n).fill(BOB_START);
   const verlauf = Array.from({ length: n }, () => [] as number[]);
   const aus = Array(n).fill(false);
@@ -78,7 +80,7 @@ export function bobStand(n: number, starter: number, aufnahmen: Liste): BobStand
   runden: for (let r = 0; r < BOB_FOLGE.length; r++) {
     for (let j = 0; j < n; j++) {
       const s = (starter + j) % n;
-      if (aus[s]) continue;
+      if (aus[s] || (raus?.[s] !== undefined && raus[s] <= k)) continue;
       if (k >= aufnahmen.length) { next = { s, r }; break runden; }
       const t = aufnahmen[k++].hits.filter((h) => bobTrifft(BOB_FOLGE[r], h)).length;
       const w = bobWert(BOB_FOLGE[r]);
@@ -92,8 +94,9 @@ export function bobStand(n: number, starter: number, aufnahmen: Liste): BobStand
   if (fertig) {
     // weiter gekommen schlägt mehr Punkte
     const wert = (i: number) => verlauf[i].length * 100000 + punkte[i];
-    const best = Math.max(...punkte.map((_, i) => wert(i)));
-    gewinner = punkte.map((_, i) => i).filter((i) => wert(i) === best);
+    const dabei = punkte.map((_, i) => i).filter((i) => raus?.[i] === undefined);
+    const best = Math.max(...dabei.map(wert));
+    gewinner = dabei.filter((i) => wert(i) === best);
   }
   return { punkte, verlauf, aus, amZug: next?.s ?? starter, runde: next?.r ?? BOB_FOLGE.length - 1, fertig, gewinner };
 }
@@ -126,13 +129,16 @@ export interface DoppelStand {
   gewinner: number[];
 }
 
-export function doppelStand(n: number, starter: number, aufnahmen: Liste, o: DoppelOption, reste: number[]): DoppelStand {
+export function doppelStand(n: number, starter: number, aufnahmen: Liste, o: DoppelOption, reste: number[], raus?: Raus): DoppelStand {
   const erfolge = Array(n).fill(0), darts = Array(n).fill(0);
   const verlauf = Array.from({ length: n }, () => [] as number[]);
-  const max = DOPPEL_RUNDEN * n;
-  aufnahmen.slice(0, max).forEach((a, k) => {
-    const s = (starter + k) % n;
-    const r = Math.floor(k / n);
+  let k = 0;
+  let next: { s: number; r: number } | null = null;
+  runden: for (let r = 0; r < DOPPEL_RUNDEN; r++) for (let j = 0; j < n; j++) {
+    const s = (starter + j) % n;
+    if (raus?.[s] !== undefined && raus[s] <= k) continue;
+    if (k >= aufnahmen.length) { next = { s, r }; break runden; }
+    const a = aufnahmen[k++];
     let e: number;
     if (o === 'finish') {
       const aw = auswerten(reste[r] ?? 40, a.hits, true);
@@ -144,15 +150,15 @@ export function doppelStand(n: number, starter: number, aufnahmen: Liste, o: Dop
     }
     erfolge[s] += e;
     verlauf[s].push(e);
-  });
-  const k = Math.min(aufnahmen.length, max);
-  const fertig = k >= max;
-  const best = Math.max(...erfolge);
+  }
+  const fertig = next === null;
+  const dabei = erfolge.map((_, i) => i).filter((i) => raus?.[i] === undefined);
+  const best = Math.max(...dabei.map((i) => erfolge[i]));
   return {
     erfolge, darts, verlauf,
-    amZug: (starter + k) % n,
-    runde: Math.min(Math.floor(k / n), DOPPEL_RUNDEN - 1),
+    amZug: next?.s ?? starter,
+    runde: next?.r ?? DOPPEL_RUNDEN - 1,
     fertig,
-    gewinner: fertig ? erfolge.map((_, i) => i).filter((i) => erfolge[i] === best) : [],
+    gewinner: fertig ? dabei.filter((i) => erfolge[i] === best) : [],
   };
 }

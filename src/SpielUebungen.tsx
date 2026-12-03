@@ -5,6 +5,7 @@ import { naechsterDart, wegText } from './checkout';
 import { EingabeView, useEingabe } from './Eingabe';
 import { uhrInfo } from './UhrKnopf';
 import { dartsVon, aufnahmenVon, neueId, type Aufnahme, type Dart, type Match } from './speicher';
+import { naechsterStarter, rausFuersLeg } from './zugfolge';
 import {
   ATC_FOLGE, BOB_FOLGE, DOPPEL_RUNDEN, atcStand, atcZiel, bobStand, bobTrifft, bobWert, bobZiel,
   doppelStand, doppelTrifft, doppelZiel, zufallsReste, type AtcVariante,
@@ -31,14 +32,25 @@ function useLeg(p: SpielProps) {
   const legAuf = p.aufnahmen.filter((a) => a.legId === leg.id);
   const liste = legAuf.map((a) => ({ hits: hits(a.darts) }));
   const auf = (l: { id: string }) => p.aufnahmen.filter((a) => a.legId === l.id).map((a) => ({ hits: hits(a.darts) }));
+  const draussen = (i: number) => !!p.match.raus?.includes(i);
+  const aktive = p.match.spieler.filter((_, i) => !draussen(i)).length;
+  /** Spieler mitten im Spiel rausnehmen (Karte antippen). */
+  const rausnehmen = (i: number, laeuft: boolean, getippt: number) => {
+    if (n < 2 || !laeuft || draussen(i) || aktive <= 1) return;
+    if (getippt) { alert('Erst die angefangene Aufnahme fertig eintippen.'); return; }
+    const wer = p.match.spieler[i];
+    if (!confirm(`${wer} aus dem Spiel nehmen?\n\nDie anderen spielen weiter. Was ${wer} bisher geworfen hat, bleibt in der Statistik.`)) return;
+    const legs = p.match.legs.map((l) => (l.id === leg.id ? { ...l, raus: { ...(l.raus ?? {}), [i]: legAuf.length } } : l));
+    p.setMatch({ ...p.match, raus: [...(p.match.raus ?? []), i], legs });
+  };
   return {
-    n, leg, legAuf, liste, auf,
+    n, leg, legAuf, liste, auf, draussen, rausnehmen,
     zurueck: () => (legAuf.length ? p.letzteEntfernen((a) => a.legId === leg.id)?.darts ?? null : null),
     nochmal: () =>
       p.setMatch({
         ...p.match,
         legs: [...p.match.legs, {
-          id: neueId(), starter: (leg.starter + 1) % n, gewinner: null,
+          id: neueId(), starter: naechsterStarter(leg.starter, n, p.match.raus), gewinner: null, raus: rausFuersLeg(p.match.raus),
           reste: p.match.option === 'finish' ? zufallsReste() : undefined,
         }],
       }),
@@ -63,12 +75,15 @@ function Ende({ titel, children, onNochmal, onZurueck, onBeenden }: {
   );
 }
 
-function Tafel({ namen, amZug, zeilen }: { namen: string[]; amZug: number | null; zeilen: { gross: ReactNode; klein: ReactNode; aus?: boolean }[] }) {
+function Tafel({ namen, amZug, zeilen, draussen, onKarte }: {
+  namen: string[]; amZug: number | null; zeilen: { gross: ReactNode; klein: ReactNode; aus?: boolean }[];
+  draussen?: (i: number) => boolean; onKarte?: (i: number) => void;
+}) {
   return (
     <div className={'tafel n' + namen.length}>
       {namen.map((name, i) => (
-        <div key={i} className={'spieler' + (i === amZug ? ' amzug' : '') + (zeilen[i].aus ? ' raus' : '')}>
-          <div className="sp-name">{name}</div>
+        <div key={i} className={'spieler' + (i === amZug ? ' amzug' : '') + (zeilen[i].aus || draussen?.(i) ? ' raus' : '')} onClick={onKarte ? () => onKarte(i) : undefined}>
+          <div className="sp-name">{name}{draussen?.(i) && ' · raus'}</div>
           <div className="sp-rest">{zeilen[i].gross}</div>
           <div className="sp-av">{zeilen[i].klein}</div>
         </div>
@@ -85,9 +100,9 @@ export function AtcSpiel(p: SpielProps) {
   const { match } = p;
   const v = (match.option ?? 'jedes') as AtcVariante;
   const L = useLeg(p);
-  const stand = atcStand(L.n, L.leg.starter, L.liste, v);
+  const stand = atcStand(L.n, L.leg.starter, L.liste, v, L.leg.raus);
   const s = stand.amZug;
-  const mitDarts = (d: Dart[]) => atcStand(L.n, L.leg.starter, [...L.liste, { hits: hits(d) }], v);
+  const mitDarts = (d: Dart[]) => atcStand(L.n, L.leg.starter, [...L.liste, { hits: hits(d) }], v, L.leg.raus);
   const nummerVon = (pos: number) => ATC_FOLGE[Math.min(pos, ATC_FOLGE.length - 1)];
 
   const e = useEingabe({
@@ -129,6 +144,7 @@ export function AtcSpiel(p: SpielProps) {
         <Tafel
           namen={match.spieler}
           amZug={g === null ? s : null}
+          draussen={L.draussen} onKarte={(i) => L.rausnehmen(i, g === null, e.darts.length)}
           zeilen={match.spieler.map((_, i) => ({
             gross: jetzt.pos[i] >= ATC_FOLGE.length ? '✓' : nummerName(nummerVon(jetzt.pos[i])),
             klein: `${jetzt.darts[i]} Darts · ${quote(jetzt.treffer[i], jetzt.darts[i])}`,
@@ -162,7 +178,7 @@ export function AtcSpiel(p: SpielProps) {
 export function BobsSpiel(p: SpielProps) {
   const { match } = p;
   const L = useLeg(p);
-  const stand = bobStand(L.n, L.leg.starter, L.liste);
+  const stand = bobStand(L.n, L.leg.starter, L.liste, L.leg.raus);
   const s = stand.amZug;
   const nummer = BOB_FOLGE[stand.runde];
   const w = bobWert(nummer);
@@ -173,7 +189,7 @@ export function BobsSpiel(p: SpielProps) {
     zielFuer: () => bobZiel(nummer),
     fertigNach: (d) => d.length >= 3,
     onFertig: (d) => {
-      const nach = bobStand(L.n, L.leg.starter, [...L.liste, { hits: hits(d) }]);
+      const nach = bobStand(L.n, L.leg.starter, [...L.liste, { hits: hits(d) }], L.leg.raus);
       p.hinzufuegen({
         darts: d, ...zeitVon(d), modus: 'bobs', spieler: match.spieler[s], legId: L.leg.id,
         runde: stand.runde,
@@ -211,6 +227,7 @@ export function BobsSpiel(p: SpielProps) {
         <Tafel
           namen={match.spieler}
           amZug={stand.fertig ? null : s}
+          draussen={L.draussen} onKarte={(i) => L.rausnehmen(i, !stand.fertig, e.darts.length)}
           zeilen={match.spieler.map((_, i) => ({
             gross: stand.punkte[i],
             klein: stand.aus[i] ? 'ausgeschieden' : `Runde ${Math.min(stand.verlauf[i].length + 1, 21)}/21`,
@@ -258,7 +275,7 @@ export function DoppelSpiel(p: SpielProps) {
   const finish = o === 'finish';
   const L = useLeg(p);
   const reste = L.leg.reste ?? [];
-  const stand = doppelStand(L.n, L.leg.starter, L.liste, o, reste);
+  const stand = doppelStand(L.n, L.leg.starter, L.liste, o, reste, L.leg.raus);
   const s = stand.amZug;
   const rest = reste[stand.runde] ?? 40;
   const festZiel: Ziel = finish ? { seg: 20, ring: 'D' } : doppelZiel(o);
@@ -324,6 +341,7 @@ export function DoppelSpiel(p: SpielProps) {
         <Tafel
           namen={match.spieler}
           amZug={stand.fertig ? null : s}
+          draussen={L.draussen} onKarte={(i) => L.rausnehmen(i, !stand.fertig, e.darts.length)}
           zeilen={match.spieler.map((_, i) => ({
             gross: finish ? `${stand.erfolge[i]}/${runden(i)}` : stand.erfolge[i],
             klein: finish ? 'ausgemacht' : `Treffer · ${quote(stand.erfolge[i], stand.darts[i])}`,

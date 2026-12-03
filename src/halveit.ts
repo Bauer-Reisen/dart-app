@@ -1,4 +1,5 @@
 // Regeln für Halve-It: Jede Runde ein festes Ziel. Kein Treffer in der Runde → Punktestand halbieren.
+import type { Raus } from './zugfolge';
 import { points, type Hit, type Ziel } from './board';
 
 export type Runde =
@@ -72,30 +73,35 @@ export interface HalveStand {
   gewinner: number[];  // bei Gleichstand mehrere
 }
 
-export function halveStand(spielerZahl: number, starter: number, aufnahmen: { hits: Hit[] }[]): HalveStand {
+/** Runde für Runde reihum; rausgenommene Spieler (raus = ab Aufnahme k) werden übersprungen. */
+export function halveStand(spielerZahl: number, starter: number, aufnahmen: { hits: Hit[] }[], raus?: Raus): HalveStand {
   const punkte = Array(spielerZahl).fill(0);
   const verlauf = Array.from({ length: spielerZahl }, () => [] as number[]);
   const halbiert = Array(spielerZahl).fill(0);
-  const max = RUNDEN.length * spielerZahl;
-  aufnahmen.slice(0, max).forEach((a, k) => {
-    const s = (starter + k) % spielerZahl;
-    const r = RUNDEN[Math.floor(k / spielerZahl)];
-    const p = rundenPunkte(r, a.hits);
-    if (p > 0) punkte[s] += p;
-    else {
-      punkte[s] = Math.floor(punkte[s] / 2);
-      halbiert[s]++;
+  let k = 0;
+  let next: { s: number; r: number } | null = null;
+  runden: for (let ri = 0; ri < RUNDEN.length; ri++) {
+    for (let j = 0; j < spielerZahl; j++) {
+      const s = (starter + j) % spielerZahl;
+      if (raus?.[s] !== undefined && raus[s] <= k) continue;
+      if (k >= aufnahmen.length) { next = { s, r: ri }; break runden; }
+      const p = rundenPunkte(RUNDEN[ri], aufnahmen[k++].hits);
+      if (p > 0) punkte[s] += p;
+      else {
+        punkte[s] = Math.floor(punkte[s] / 2);
+        halbiert[s]++;
+      }
+      verlauf[s].push(p);
     }
-    verlauf[s].push(p);
-  });
-  const k = Math.min(aufnahmen.length, max);
-  const fertig = k >= max;
-  const best = Math.max(...punkte);
+  }
+  const fertig = next === null;
+  const dabei = (i: number) => raus?.[i] === undefined;
+  const best = Math.max(...punkte.filter((_, i) => dabei(i)));
   return {
     punkte, verlauf, halbiert,
-    amZug: (starter + k) % spielerZahl,
-    runde: Math.min(Math.floor(k / spielerZahl), RUNDEN.length - 1),
+    amZug: next?.s ?? starter,
+    runde: next?.r ?? RUNDEN.length - 1,
     fertig,
-    gewinner: fertig ? punkte.map((p, i) => (p === best ? i : -1)).filter((i) => i >= 0) : [],
+    gewinner: fertig ? punkte.map((p, i) => (p === best && dabei(i) ? i : -1)).filter((i) => i >= 0) : [],
   };
 }

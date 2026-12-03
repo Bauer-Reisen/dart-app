@@ -22,6 +22,11 @@ function setzen(s: Partial<HilfeStand>) {
 // ---------------- Was ist neu? (neueste oben, v = Version des Updates) ----------------
 export const NEUES: { v: string; titel: string; rundgang: KartenId[] | 'klein'; punkte: ReactNode[] }[] = [
   {
+    v: '0.24.1', titel: '👋 Spieler rausnehmen – jetzt in allen Spielen',
+    rundgang: ['spiele'],
+    punkte: [<>Auch bei Halve-It, Around the Clock, Bob's 27 und im Doppeltraining: Namen bzw. Karte antippen, bestätigen – die anderen spielen weiter.</>],
+  },
+  {
     v: '0.24.0', titel: '🎯 Wohin zielen, Verlauf, Finish auf der Scheibe',
     rundgang: ['statistik', 'spiele'],
     punkte: [
@@ -266,8 +271,8 @@ export const KARTEN: { id: KartenId; stand: string; icon: string; titel: string;
     text: <>Oben in Training, Spiele, Liga und Statistik steht <b>Es wirft: …</b>. Tippe drauf, um den Spieler zu wechseln oder neue anzulegen – praktisch, wenn mehrere ein Gerät nutzen. Jeder hat seine eigene Statistik und seine eigene Liga.</>,
   },
   {
-    id: 'spiele', stand: '0.24.0', icon: '🎮', titel: 'Spiele',
-    text: <>501/301, Cricket und Halve-It – allein, mit bis zu 6 Spielern oder bei 501 gegen den <b>Computer</b>. Seid ihr viele, macht <b>🏆 Turnier</b> die Paarungen und führt die Tabelle. Die App rechnet mit und schlägt den Checkout-Weg vor – im Finish-Bereich leuchtet er kurz auf der Scheibe auf. Muss jemand gehen, tippst du bei 501 und Cricket auf seinen Namen: Er ist raus, die anderen spielen weiter. Bei 501 sagt sie auf Wunsch die Punkte an („you require 32“). Ziele wählst du nur im Training – im Spiel zählt einfach, wo der Dart steckt. Konntest du ausmachen, fragt sie kurz, <b>wie viele Darts aufs Doppel</b> gingen – für eine ehrliche Doppelquote. Bei 501/301 stehen unter dem Rest der Average und die letzten drei Aufnahmen. Mit <b>↶ Zurück</b> nimmst du Dart für Dart zurück – auch über mehrere Aufnahmen.</>,
+    id: 'spiele', stand: '0.24.1', icon: '🎮', titel: 'Spiele',
+    text: <>501/301, Cricket und Halve-It – allein, mit bis zu 6 Spielern oder bei 501 gegen den <b>Computer</b>. Seid ihr viele, macht <b>🏆 Turnier</b> die Paarungen und führt die Tabelle. Die App rechnet mit und schlägt den Checkout-Weg vor – im Finish-Bereich leuchtet er kurz auf der Scheibe auf. Muss jemand gehen, tippst du auf seinen Namen: Er ist raus, die anderen spielen weiter. Bei 501 sagt sie auf Wunsch die Punkte an („you require 32“). Ziele wählst du nur im Training – im Spiel zählt einfach, wo der Dart steckt. Konntest du ausmachen, fragt sie kurz, <b>wie viele Darts aufs Doppel</b> gingen – für eine ehrliche Doppelquote. Bei 501/301 stehen unter dem Rest der Average und die letzten drei Aufnahmen. Mit <b>↶ Zurück</b> nimmst du Dart für Dart zurück – auch über mehrere Aufnahmen.</>,
   },
   {
     id: 'liga', stand: '0.7.0', icon: '🏆', titel: 'Liga',

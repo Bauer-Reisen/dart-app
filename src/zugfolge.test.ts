@@ -40,3 +40,25 @@ describe('Spieler rausnehmen', () => {
     expect(rausFuersLeg([])).toBeUndefined();
   });
 });
+
+describe('Rausnehmen bei Runden-Spielen', () => {
+  const leer = { hits: [] };
+  it('Halve-It: nach dem Rausnehmen geht es ohne ihn weiter, Spiel endet ohne ihn', async () => {
+    const { halveStand, RUNDEN } = await import('./halveit');
+    // 3 Spieler, Nr. 1 geht nach 4 Aufnahmen (Runde 2 läuft, Nr. 0 hat schon geworfen)
+    const auf = Array(4 + (RUNDEN.length - 1) * 2 + 1).fill(leer);
+    const st = halveStand(3, 0, auf.slice(0, 4), { 1: 4 });
+    expect(st.amZug).toBe(2);
+    expect(st.runde).toBe(1);
+    const ende = halveStand(3, 0, auf, { 1: 4 });
+    expect(ende.fertig).toBe(true);
+    expect(ende.gewinner).not.toContain(1);
+  });
+  it('Doppeltraining und Bob\'s 27 überspringen den Rausgenommenen', async () => {
+    const { doppelStand, bobStand, atcStand } = await import('./uebungen');
+    expect(doppelStand(2, 0, [leer, leer], 'D16', [], { 1: 1 }).amZug).toBe(0);
+    expect(doppelStand(2, 0, [leer, leer], 'D16', [], { 1: 1 }).runde).toBe(2);
+    expect(bobStand(3, 0, [leer], { 1: 1 }).amZug).toBe(2);
+    expect(atcStand(3, 0, [leer], 'jedes', { 1: 1 }).amZug).toBe(2);
+  });
+});
