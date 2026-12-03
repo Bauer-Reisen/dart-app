@@ -668,3 +668,6 @@ a.btn.breit { justify-content: center; box-sizing: border-box; }
 /* Spieler rausgenommen */
 .spieler.raus { opacity: .35; }
 .ctafel .raus, .ctafel tr.raus td { opacity: .35; }
+
+/* Zentimeter-Striche auf der Scheibe */
+.cm-striche { stroke: #9a9a9a; stroke-width: 1.1; opacity: .9; pointer-events: none; }

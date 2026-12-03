@@ -1,7 +1,7 @@
 // Zieltraining: freies Werfen auf ein selbst gewähltes Ziel – frei oder geführt (Vorschlag aus dem Trefferbild).
 import { useEffect, useRef, useState } from 'react';
 import { FOKUS_DAUER, fokusZwischenstand, zuruf, zurufeAn, zurufeSetzen, type Zuruf } from './coach';
-import { sameZiel, zielLabel, type Ziel } from './board';
+import { sameZiel, stricheAn, stricheSetzen, zielLabel, type Ziel } from './board';
 import { EingabeView, summe, useEingabe } from './Eingabe';
 import { uhrInfo } from './UhrKnopf';
 import { Erklaerung, einmalGesehen, einmalMerken } from './Hilfe';
@@ -71,6 +71,7 @@ export function Training({ aufnahmen, hinzufuegen, letzteEntfernen, onMenu, spie
   // Trainer-Zurufe: nur für dieses Training (seit dem Öffnen)
   const [seit] = useState(() => Date.now());
   const [zurufe, setZurufe] = useState(zurufeAn);
+  const [striche, setStriche] = useState(stricheAn);
   const [zr, setZr] = useState<Zuruf | null>(null);
   const verlauf = useRef<Zuruf[]>([]);
   const sitzung = aufnahmen.filter((a) => istTraining(a) && a.start >= seit).sort((a, b) => a.start - b.start);
@@ -88,6 +89,12 @@ export function Training({ aufnahmen, hinzufuegen, letzteEntfernen, onMenu, spie
       Trainer-Zurufe während des Trainings
     </label>
   );
+  const stricheSchalter = (
+    <label className="schalter-zeile">
+      <input type="checkbox" checked={striche} onChange={(ev) => { setStriche(ev.target.checked); stricheSetzen(ev.target.checked); }} />
+      Zentimeter-Striche auf der Scheibe (gilt überall)
+    </label>
+  );
   const sichtbar = e.darts.length ? e.darts : e.zuletzt ?? [];
 
   const inRunde = fuehrung ? aufnahmen.filter((a) => istTraining(a) && a.start >= fuehrung.seit).length : 0;
@@ -99,7 +106,7 @@ export function Training({ aufnahmen, hinzufuegen, letzteEntfernen, onMenu, spie
     <EingabeView
       e={e}
       uhr={{ auswertung: uhrInfo(dartsVon(aufnahmen, spieler), true), neuesZiel: () => e.setWahlOffen(true) }}
-      tipp={{ art: 'training', darts: dartsVon(aufnahmen, spieler), aufnahmen: aufnahmenVon(aufnahmen, spieler), soGehts: SO_GEHTS, extra: zurufSchalter }}
+      tipp={{ art: 'training', darts: dartsVon(aufnahmen, spieler), aufnahmen: aufnahmenVon(aufnahmen, spieler), soGehts: SO_GEHTS, extra: <>{zurufSchalter}{stricheSchalter}</> }}
       onMenu={onMenu}
       oben={(fuehrung || zSichtbar) && (
         <>

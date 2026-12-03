@@ -22,6 +22,14 @@ function setzen(s: Partial<HilfeStand>) {
 // ---------------- Was ist neu? (neueste oben, v = Version des Updates) ----------------
 export const NEUES: { v: string; titel: string; rundgang: KartenId[] | 'klein'; punkte: ReactNode[] }[] = [
   {
+    v: '0.25.0', titel: '📏 Zentimeter-Striche und ehrlichere mm-Werte',
+    rundgang: ['eintippen', 'statistik'],
+    punkte: [
+      <>Auf den Drähten der Scheibe sind jetzt <b>kleine Striche alle 1 cm</b> (echte Scheibe). So kannst du auch in den Singlefeldern genau tippen, obwohl sie auf dem Bildschirm gestaucht sind. Abschalten: Training → 💡 → Zentimeter-Striche.</>,
+      <>Die Analyse rechnet jetzt die <b>Ungenauigkeit beim Antippen</b> heraus. Deine mm-Werte werden dadurch etwas kleiner und ehrlicher.</>,
+    ],
+  },
+  {
     v: '0.24.1', titel: '👋 Spieler rausnehmen – jetzt in allen Spielen',
     rundgang: ['spiele'],
     punkte: [<>Auch bei Halve-It, Around the Clock, Bob's 27 und im Doppeltraining: Namen bzw. Karte antippen, bestätigen – die anderen spielen weiter.</>],
@@ -259,8 +267,8 @@ export const KARTEN: { id: KartenId; stand: string; icon: string; titel: string;
     text: <>Hier trainierst du Steeldarts und siehst, wo du dich verbesserst. Unten wechselst du zwischen den Bereichen <b>Training</b>, <b>Spiele</b>, <b>Liga</b>, <b>Statistik</b> und <b>Tipps</b>.</>,
   },
   {
-    id: 'eintippen', stand: '0.8.7', icon: '👆', titel: 'Darts eintippen',
-    text: <>Nach jedem Wurf tippst du auf der Scheibe an, <b>wo der Dart steckt</b> – möglichst genau an die Stelle und der Reihe nach, wie geworfen (Felder 1., 2., 3.). Daneben? Tippe außen in den grauen Rand. Ein Dart zählt, sobald du loslässt. Zum genauen Tippen ziehst du die Scheibe mit <b>zwei Fingern</b> auf. <b>↶ Zurück</b> nimmt den letzten Dart zurück, ein Tipp auf ein Feld oben ändert ihn.</>,
+    id: 'eintippen', stand: '0.25.0', icon: '👆', titel: 'Darts eintippen',
+    text: <>Nach jedem Wurf tippst du auf der Scheibe an, <b>wo der Dart steckt</b> – möglichst genau an die Stelle und der Reihe nach, wie geworfen (Felder 1., 2., 3.). Daneben? Tippe außen in den grauen Rand. Ein Dart zählt, sobald du loslässt. Zum genauen Tippen ziehst du die Scheibe mit <b>zwei Fingern</b> auf. Die kleinen Striche auf den Drähten zeigen je 1 cm auf der echten Scheibe. <b>↶ Zurück</b> nimmt den letzten Dart zurück, ein Tipp auf ein Feld oben ändert ihn.</>,
   },
   {
     id: 'training', stand: '0.19.0', icon: '🏋️', titel: 'Training',
@@ -279,7 +287,7 @@ export const KARTEN: { id: KartenId; stand: string; icon: string; titel: string;
     text: <>Spielst du in einer Liga? Verbinde die App mit deiner Liga (Bayerischer Dart-Verband) oder trag Spieltage selbst ein. Dann bekommst du einen Plan bis zum nächsten Spieltag.</>,
   },
   {
-    id: 'statistik', stand: '0.24.0', icon: '📊', titel: 'Statistik und 💡',
+    id: 'statistik', stand: '0.25.0', icon: '📊', titel: 'Statistik und 💡',
     text: <>Die <b>Statistik</b> zeigt Average, Doppelquote, Checkout-Quote, deine Doppel im Spiel und dein Trefferbild für deine 3 häufigsten Ziele (weitere Ziele tippst du darunter an). Unter <b>So streust du</b> trennt die App deinen Normalwurf von Verreißern und zeigt, ob die Streuung aus dem Wurf oder vom Hinstellen kommt. <b>🎯 Wohin zielen?</b> rechnet mit deiner Streuung aus, welches Triple und welche Doppel sich für dich lohnen, und <b>📉 Verlauf</b> zeigt Woche für Woche, ob du enger wirfst – oben wählst du <b>Alle</b>, <b>Allein</b> oder <b>In der Gruppe</b>. Darunter steht, <b>was dem Trainer auffällt</b>: ob deine Darts eng oder gestreut liegen, welche Doppel zu dir passen, wie dein 3. Dart ist – jeweils mit Grund und was du probieren kannst. Leuchtet die <b>💡</b>, gibt es einen neuen Hinweis. Oben unter <b>🏆 Bestenliste</b> stehen die Top 10 aller Spieler für 501, 301, Cricket und Halve-It.</>,
   },
   {

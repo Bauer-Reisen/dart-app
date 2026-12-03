@@ -29,7 +29,8 @@ export function modell(darts: Dart[]): Modell | null {
   for (const z of zieleIn(darts)) {
     const s = streuung(darts, z);
     if (!s) continue;
-    for (const p of s.normal) normal.push([p[0] - s.mx, p[1] - s.my]);
+    const f = s.kernRoh > 0 ? s.kern / s.kernRoh : 1; // Tipp-Unschärfe herausrechnen
+    for (const p of s.normal) normal.push([(p[0] - s.mx) * f, (p[1] - s.my) * f]);
     for (const p of s.verreisser) aus.push([p[0] - s.mx, p[1] - s.my]);
   }
   const n = normal.length + aus.length;

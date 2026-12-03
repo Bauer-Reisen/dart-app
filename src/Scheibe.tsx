@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ORDER, RADIUS, hitAt, hitPath, polar, sector, segAngle, zielPath,
+  CM_STRICHE, ORDER, RADIUS, bildschirmRadius, stricheAn, hitAt, hitPath, polar, sector, segAngle, zielPath,
   type Hit, type Ziel,
 } from './board';
 
@@ -69,6 +69,28 @@ export function Scheibe({ ziel, flash, onHit, vorschau }: Props) {
     });
     return out;
   }, []);
+
+  // Zentimeter-Striche: kleine Querstriche auf den Drähten, je 1 cm echte Scheibe
+  const [striche, setStriche] = useState(stricheAn);
+  useEffect(() => {
+    const f = () => setStriche(stricheAn());
+    window.addEventListener('dart-striche', f);
+    return () => window.removeEventListener('dart-striche', f);
+  }, []);
+  const cm = useMemo(() => {
+    if (!striche) return null;
+    let d = '';
+    for (let i = 0; i < 20; i++) {
+      const a = i * 18 - 9;
+      for (const e of CM_STRICHE) {
+        const r = bildschirmRadius(e);
+        const [x0, y0] = polar(r, a - 2);
+        const [x1, y1] = polar(r, a + 2);
+        d += `M${x0.toFixed(1)} ${y0.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}`;
+      }
+    }
+    return <path d={d} className="cm-striche" />;
+  }, [striche]);
 
   const zahlen = ORDER.map((seg) => {
     const [x, y] = polar((RADIUS.D + RADIUS.MISS) / 2, segAngle(seg));
@@ -168,6 +190,7 @@ export function Scheibe({ ziel, flash, onHit, vorschau }: Props) {
         {/* alles außerhalb der Scheibe zählt als "daneben" */}
         <rect x={-2000} y={-2000} width={4000} height={4000} fill="transparent" />
         {felder}
+        {cm}
         <circle r={RADIUS.SB} fill={FARBE.gruen} />
         <circle r={RADIUS.DB} fill={FARBE.rot} />
         {!leuchtet && <path d={zielPath(ziel)} className="zielrand" />}

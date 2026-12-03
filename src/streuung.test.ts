@@ -37,8 +37,8 @@ describe('Streuung genauer', () => {
     const s = streuung(werfen(60, fest, rund(5)), T20)!;
     expect(s.anteil).toBeLessThan(0.06);
     expect(s.form.art).toBe('rund');
-    expect(s.kern).toBeGreaterThan(5.5);
-    expect(s.kern).toBeLessThan(9.5); // theoretisch 1,48 × 5 = 7,4 mm
+    expect(s.kernRoh).toBeGreaterThan(5.5);
+    expect(s.kernRoh).toBeLessThan(9.5); // ohne simulierte Tipp-Unschärfe: theoretisch 1,48 × 5 = 7,4 mm
     expect(streuSaetze(s)[1].text).toContain('Kaum welche');
   });
 
@@ -71,5 +71,29 @@ describe('Streuung genauer', () => {
   it('zu wenig Darts oder Single-Ziel: keine Analyse', () => {
     expect(streuung(werfen(5, fest, rund(5)), T20)).toBeNull();
     expect(streuung(werfen(30, fest, rund(5)), { seg: 20, ring: 'S' })).toBeNull();
+  });
+});
+
+describe('Tipp-Unschärfe', () => {
+  it('wird aus dem Kern herausgerechnet', async () => {
+    const { tippUnschaerfe } = await import('./board');
+    // echte Streuung ± 8 mm, dazu ein Finger, der je nach Ring ungenau tippt
+    const echt = werfen(80, fest, rund(8));
+    const getippt = echt.map((d) => {
+      const [x, y] = d.p!;
+      const u = tippUnschaerfe(x, y), l = Math.hypot(x, y);
+      const a = u.r * gauss(), b = u.t * gauss();
+      return { ...d, p: [x + (a * x - b * y) / l, y + (a * y + b * x) / l] as [number, number] };
+    });
+    const s = streuung(getippt, T20)!;
+    expect(s.kernRoh).toBeGreaterThan(s.kern);
+    expect(s.kern).toBeGreaterThan(1.48 * 8 * 0.8);
+    expect(s.kern).toBeLessThan(1.48 * 8 * 1.2);
+    expect(s.tipp).toBeGreaterThan(2);
+  });
+  it('im Triple kaum, im inneren Single deutlich', async () => {
+    const { tippUnschaerfe } = await import('./board');
+    expect(tippUnschaerfe(0, -103).r).toBeLessThan(1.2);
+    expect(tippUnschaerfe(0, -60).r).toBeGreaterThan(4.5);
   });
 });

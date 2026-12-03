@@ -42,7 +42,7 @@ export function TrefferBild({ darts, ziel, t, s }: { darts: Dart[]; ziel: Ziel; 
       ))}
       {s && (
         <g stroke="#fff" strokeWidth={0.8}>
-          <circle cx={mx + s.mx} cy={my + s.my} r={s.kern} fill="none" strokeDasharray="2 1.5" opacity={0.7} />
+          <circle cx={mx + s.mx} cy={my + s.my} r={s.kernRoh} fill="none" strokeDasharray="2 1.5" opacity={0.7} />
           <line x1={mx + s.mx - 3} y1={my + s.my} x2={mx + s.mx + 3} y2={my + s.my} />
           <line x1={mx + s.mx} y1={my + s.my - 3} x2={mx + s.mx} y2={my + s.my + 3} />
         </g>

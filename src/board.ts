@@ -156,3 +156,60 @@ export function echtePosition(x: number, y: number): [number, number] {
   const f = echt / r;
   return [Math.round(x * f * 10) / 10, Math.round(y * f * 10) / 10];
 }
+
+// ===================== Tipp-Unschärfe und Zentimeter-Striche =====================
+const STUFEN: [number, number][] = [
+  [0, 0], [RADIUS.DB, ECHT_MM.DB], [RADIUS.SB, ECHT_MM.SB], [RADIUS.SI, ECHT_MM.SI], [RADIUS.T, ECHT_MM.T],
+  [RADIUS.SO, ECHT_MM.SO], [RADIUS.D, ECHT_MM.D], [RADIUS.MISS, ECHT_MM.MISS],
+];
+
+/** Echter Abstand zur Mitte (mm) → Abstand auf der Bildschirm-Scheibe. */
+export function bildschirmRadius(echt: number): number {
+  for (let i = 1; i < STUFEN.length; i++) {
+    const [r0, e0] = STUFEN[i - 1];
+    const [r1, e1] = STUFEN[i];
+    if (echt <= e1) return r0 + ((echt - e0) / (e1 - e0)) * (r1 - r0);
+  }
+  return RADIUS.MISS + (echt - ECHT_MM.MISS);
+}
+
+/** So ungenau trifft ein Finger die gemeinte Stelle (± in Scheiben-Einheiten, gut ½ mm auf dem Tablet, 1 mm auf dem Handy). */
+export const TIPP_SD = 3;
+
+/** Wie weit ein Tipp an dieser echten Stelle (mm) im Mittel daneben liegt: ± mm zur Mitte hin (r) und quer (t). */
+export function tippUnschaerfe(x: number, y: number): { r: number; t: number } {
+  const e = Math.max(Math.hypot(x, y), 1);
+  let quer = 1, radial = 1;
+  for (let i = 1; i < STUFEN.length; i++) {
+    const [r0, e0] = STUFEN[i - 1];
+    const [r1, e1] = STUFEN[i];
+    if (e <= e1 || i === STUFEN.length - 1) { radial = (e1 - e0) / (r1 - r0); break; }
+  }
+  quer = e / Math.max(bildschirmRadius(e), 1);
+  return { r: TIPP_SD * radial, t: TIPP_SD * quer };
+}
+
+/** Mittlere Unschärfe-Kovarianz (mm²) für Punkte in echten mm. */
+export function unschaerfeKov(punkte: [number, number][]): { xx: number; yy: number; xy: number } {
+  let xx = 0, yy = 0, xy = 0;
+  for (const [x, y] of punkte) {
+    const l = Math.hypot(x, y) || 1, ux = x / l, uy = y / l;
+    const { r, t } = tippUnschaerfe(x, y);
+    xx += r * r * ux * ux + t * t * uy * uy;
+    yy += r * r * uy * uy + t * t * ux * ux;
+    xy += (r * r - t * t) * ux * uy;
+  }
+  const n = punkte.length || 1;
+  return { xx: xx / n, yy: yy / n, xy: xy / n };
+}
+
+/** Zentimeter-Striche in den Singlefeldern: echte Abstände in mm. */
+export const CM_STRICHE = [30, 40, 50, 60, 70, 80, 90, 120, 130, 140, 150];
+const SKEY = 'dart-cm-striche';
+export function stricheAn(): boolean {
+  try { return localStorage.getItem(SKEY) !== 'aus'; } catch { return true; }
+}
+export function stricheSetzen(an: boolean) {
+  try { if (an) localStorage.removeItem(SKEY); else localStorage.setItem(SKEY, 'aus'); } catch { /* egal */ }
+  try { window.dispatchEvent(new Event('dart-striche')); } catch { /* egal */ }
+}
