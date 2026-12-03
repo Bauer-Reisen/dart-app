@@ -10,6 +10,8 @@ import { dartfolge, MIN_N, quoteText } from './dartfolge';
 import { treffpunkt, treffpunktText } from './treffpunkt';
 import { TrefferBild } from './TrefferBild';
 import { streuSaetze, streuung } from './streuung';
+import { WohinZielen } from './WohinZielen';
+import { StreuVerlauf } from './StreuVerlaufKarte';
 import { alsDateiSichern, ausDateiLaden, ICH, type Aufnahme } from './speicher';
 import { ligaAlle, ligaAlleSetzen, type LigaDaten } from './liga';
 import { SpielerLeiste } from './SpielerWahl';
@@ -437,6 +439,9 @@ export function Statistik({ aufnahmen: alle, onErsetzen, ich = ICH, onSpieler, l
           {allgemeineTipps(meine).map((t) => <TrainerHinweis key={t.id} t={t} />)}
         </div>
       )}
+      <WohinZielen darts={meineDarts} />
+      <StreuVerlauf darts={meineDarts} />
+
       {zeilen.length > 0 && <h3>Trefferbild je Ziel{zeilen.length > TOP ? ` – deine ${TOP} häufigsten` : ''}</h3>}
       {zeilen.length > 0 && <p className="info klein">Hier zählen nur Würfe, bei denen die App weiß, wohin du zielst: Training, Übungen, feste Halve-It-Runden und bei 501 der Dart aufs Doppel zum Ausmachen. Cricket und Punkte-Darts bei 501 zählen nicht – da weiß man nie, worauf jemand gerade geht.</p>}
 

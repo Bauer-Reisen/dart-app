@@ -12,6 +12,7 @@ import { zufallsReste } from './uebungen';
 import { UEBUNGS_TIPPS } from './tipps';
 import { ICH, dartsVon, aufnahmenVon, neueId, type Aufnahme, type Dart, type SpielArt, type X01Match } from './speicher';
 import { auswerten, aufnahmeFertig, average, legStand, type X01Regeln } from './x01';
+import { folge, naechsterStarter, rausFuersLeg } from './zugfolge';
 
 const T20: Ziel = { seg: 20, ring: 'T' };
 const T19: Ziel = { seg: 19, ring: 'T' };
@@ -318,10 +319,10 @@ interface Props {
 const hits = (d: Dart[]) => d.map((x) => x.hit);
 const BOT_MS = 650;
 
-function standVon(match: X01Match, legId: string, starter: number, aufnahmen: Aufnahme[]) {
+function standVon(match: X01Match, l: X01Match['legs'][number], aufnahmen: Aufnahme[]) {
   const regeln: X01Regeln = { start: match.start, doubleOut: match.doubleOut };
-  const legAuf = aufnahmen.filter((a) => a.legId === legId);
-  return { legAuf, stand: legStand(match.spieler.length, starter, regeln, legAuf.map((a) => ({ hits: hits(a.darts) }))) };
+  const legAuf = aufnahmen.filter((a) => a.legId === l.id);
+  return { legAuf, stand: legStand(match.spieler.length, l.starter, regeln, legAuf.map((a) => ({ hits: hits(a.darts) })), l.raus) };
 }
 
 export function X01Spiel({ match, setMatch, aufnahmen, hinzufuegen, letzteEntfernen, onMenu, aendern, onTurnierFertig }: Props) {
@@ -329,13 +330,13 @@ export function X01Spiel({ match, setMatch, aufnahmen, hinzufuegen, letzteEntfer
   const [frage, setFrage] = useState<(DoppelFrage & { start: number; spieler: string; wahl: number | null }) | null>(null);
   const n = match.spieler.length;
   const leg = match.legs[match.legs.length - 1];
-  const { legAuf, stand } = standVon(match, leg.id, leg.starter, aufnahmen);
+  const { legAuf, stand } = standVon(match, leg, aufnahmen);
   const s = stand.amZug;
   const rest = stand.rest[s];
   const dOut = match.doubleOut;
   const bot = match.computer;
 
-  const legStaende = match.legs.map((l) => standVon(match, l.id, l.starter, aufnahmen).stand);
+  const legStaende = match.legs.map((l) => standVon(match, l, aufnahmen).stand);
   const legsGewonnen = match.spieler.map((_, i) => legStaende.filter((st) => st.gewinner === i).length);
   const matchSieger = match.legsZiel ? legsGewonnen.findIndex((x) => x >= match.legsZiel!) : -1;
   const botAmZug = !!bot && s === bot.platz && stand.gewinner === null;
@@ -428,6 +429,9 @@ export function X01Spiel({ match, setMatch, aufnahmen, hinzufuegen, letzteEntfer
   // Anzeige für den Spieler am Zug, mit den schon getippten Darts
   const jetzt = auswerten(rest, hits(e.darts), dOut);
   const weg = jetzt.bust ? null : naechsterDart(jetzt.restNachher, 3 - e.darts.length, dOut).weg;
+  // Zu Beginn der Aufnahme im Finish-Bereich: Weg auf der Scheibe einmal aufleuchten lassen
+  const vorschau = !botAmZug && !e.darts.length && weg && weg.length >= 2
+    ? { key: `${leg.id}-${legAuf.length}`, ziele: weg.map((w) => w.ziel) } : null;
 
   // Text nach der Aufnahme
   const letzte = legAuf[legAuf.length - 1];
@@ -460,10 +464,11 @@ export function X01Spiel({ match, setMatch, aufnahmen, hinzufuegen, letzteEntfer
   const spielAvg = (i: number) =>
     average(legStaende.reduce((x, st) => x + st.punkte[i], 0), legStaende.reduce((x, st) => x + st.darts[i], 0));
   const mehrereLegs = match.legs.length > 1 || !!match.legsZiel;
+  const legFolge = folge(leg.starter, n, legAuf.length, leg.raus);
   const letzteAufnahmen = (i: number) =>
     legAuf
       .map((a, k) => ({ a, k }))
-      .filter(({ k }) => (leg.starter + k) % n === i)
+      .filter(({ k }) => legFolge[k] === i)
       .slice(-3)
       .reverse()
       .map(({ a }) => {
@@ -474,10 +479,26 @@ export function X01Spiel({ match, setMatch, aufnahmen, hinzufuegen, letzteEntfer
   // Doppelquote im ganzen Spiel (Angabe nach der Aufnahme, sonst Schätzung)
   const doppelImSpiel = match.spieler.map(() => ({ vers: 0, treff: 0 }));
   for (const l of match.legs) {
-    aufnahmen.filter((a) => a.legId === l.id).forEach((a, k) => {
-      const w = doppelWerte(a); const d = doppelImSpiel[(l.starter + k) % n];
+    const la = aufnahmen.filter((a) => a.legId === l.id);
+    const f = folge(l.starter, n, la.length, l.raus);
+    la.forEach((a, k) => {
+      const w = doppelWerte(a); const d = doppelImSpiel[f[k]];
       d.vers += w.vers; d.treff += w.treff;
     });
+  }
+
+  // Spieler mitten im Spiel rausnehmen (Karte antippen). Bisherige Würfe bleiben, die anderen spielen weiter.
+  const draussen = (i: number) => !!match.raus?.includes(i);
+  const aktive = match.spieler.filter((_, i) => !draussen(i)).length;
+  const rausMoeglich = !match.turnier && n > 1 && stand.gewinner === null;
+  function rausnehmen(i: number) {
+    if (!rausMoeglich || draussen(i)) return;
+    if (aktive <= 1) return;
+    if (e.darts.length) { alert('Erst die angefangene Aufnahme fertig eintippen.'); return; }
+    const wer = nameVon(i);
+    if (!confirm(`${wer} aus dem Spiel nehmen?\n\nDie anderen spielen weiter. Was ${wer} bisher geworfen hat, bleibt in der Statistik.`)) return;
+    const legs = match.legs.map((l) => (l.id === leg.id ? { ...l, raus: { ...(l.raus ?? {}), [i]: legAuf.length } } : l));
+    setMatch({ ...match, raus: [...(match.raus ?? []), i], legs });
   }
 
   const oben = (
@@ -487,9 +508,10 @@ export function X01Spiel({ match, setMatch, aufnahmen, hinzufuegen, letzteEntfer
       {match.spieler.map((name, i) => {
         const av = average(stand.punkte[i], stand.darts[i]);
         return (
-          <div key={i} className={'spieler' + (i === s && stand.gewinner === null ? ' amzug' : '')}>
+          <div key={i} className={'spieler' + (i === s && stand.gewinner === null ? ' amzug' : '') + (draussen(i) ? ' raus' : '')}
+            onClick={rausMoeglich && !draussen(i) && aktive > 1 ? () => rausnehmen(i) : undefined}>
             <div className="sp-name">
-              {bot?.platz === i ? `🤖 Ø ${bot.avg}` : name}
+              {bot?.platz === i ? `🤖 Ø ${bot.avg}` : name}{draussen(i) && ' · raus'}
               {match.legs.length > 1 || legsGewonnen[i] || match.legsZiel ? <span className="legs"> · {legsGewonnen[i]}</span> : null}
             </div>
             <div className="sp-rest">{stand.rest[i]}</div>
@@ -517,7 +539,7 @@ export function X01Spiel({ match, setMatch, aufnahmen, hinzufuegen, letzteEntfer
 
   function neuesMatch() {
     e.zuruecksetzen();
-    setMatch({ ...match, id: neueId(), legs: [{ id: neueId(), starter: (match.legs[0].starter + 1) % n, gewinner: null }] });
+    setMatch({ ...match, id: neueId(), legs: [{ id: neueId(), starter: naechsterStarter(match.legs[0].starter, n, match.raus), gewinner: null, raus: rausFuersLeg(match.raus) }] });
   }
   function merken() {
     if (!bot || matchSieger < 0) return;
@@ -582,7 +604,7 @@ export function X01Spiel({ match, setMatch, aufnahmen, hinzufuegen, letzteEntfer
               className="btn gross an"
               onClick={() => {
                 e.zuruecksetzen();
-                setMatch({ ...match, legs: [...match.legs, { id: neueId(), starter: (leg.starter + 1) % n, gewinner: null }] });
+                setMatch({ ...match, legs: [...match.legs, { id: neueId(), starter: naechsterStarter(leg.starter, n, match.raus), gewinner: null, raus: rausFuersLeg(match.raus) }] });
               }}
             >
               Nächstes Leg
@@ -601,6 +623,7 @@ export function X01Spiel({ match, setMatch, aufnahmen, hinzufuegen, letzteEntfer
   return (
     <EingabeView
       e={e}
+      vorschau={vorschau}
       tipp={{ art: 'x01', darts: dartsVon(aufnahmen.filter((a) => !a.bot), match.spieler[botAmZug ? ich : s]), aufnahmen: aufnahmenVon(aufnahmen.filter((a) => !a.bot), match.spieler[botAmZug ? ich : s]) }}
       onMenu={onMenu}
       oben={oben}

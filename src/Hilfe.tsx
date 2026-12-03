@@ -22,6 +22,16 @@ function setzen(s: Partial<HilfeStand>) {
 // ---------------- Was ist neu? (neueste oben, v = Version des Updates) ----------------
 export const NEUES: { v: string; titel: string; rundgang: KartenId[] | 'klein'; punkte: ReactNode[] }[] = [
   {
+    v: '0.24.0', titel: '🎯 Wohin zielen, Verlauf, Finish auf der Scheibe',
+    rundgang: ['statistik', 'spiele'],
+    punkte: [
+      <><b>Statistik → 🎯 Wohin zielen?</b> Mit deiner eigenen Streuung rechnet die App aus, welches Triple dir am meisten Punkte bringt und welche Doppel du am leichtesten triffst.</>,
+      <><b>📉 Verlauf deiner Streuung:</b> Normalwurf in mm und Verreißer Woche für Woche.</>,
+      <>Bei 501/301 leuchtet im Finish-Bereich der Weg auf der Scheibe kurz nacheinander auf, z. B. T20 – T16 – D8.</>,
+      <>Jemand muss gehen? Bei 501 und Cricket den <b>Namen antippen</b> – der Spieler ist raus, die anderen spielen weiter.</>,
+    ],
+  },
+  {
     v: '0.23.0', titel: '🔍 Genauere Wurfanalyse',
     rundgang: ['statistik'],
     punkte: [
@@ -256,16 +266,16 @@ export const KARTEN: { id: KartenId; stand: string; icon: string; titel: string;
     text: <>Oben in Training, Spiele, Liga und Statistik steht <b>Es wirft: …</b>. Tippe drauf, um den Spieler zu wechseln oder neue anzulegen – praktisch, wenn mehrere ein Gerät nutzen. Jeder hat seine eigene Statistik und seine eigene Liga.</>,
   },
   {
-    id: 'spiele', stand: '0.20.0', icon: '🎮', titel: 'Spiele',
-    text: <>501/301, Cricket und Halve-It – allein, mit bis zu 6 Spielern oder bei 501 gegen den <b>Computer</b>. Seid ihr viele, macht <b>🏆 Turnier</b> die Paarungen und führt die Tabelle. Die App rechnet mit und schlägt den Checkout-Weg vor. Bei 501 sagt sie auf Wunsch die Punkte an („you require 32“). Ziele wählst du nur im Training – im Spiel zählt einfach, wo der Dart steckt. Konntest du ausmachen, fragt sie kurz, <b>wie viele Darts aufs Doppel</b> gingen – für eine ehrliche Doppelquote. Bei 501/301 stehen unter dem Rest der Average und die letzten drei Aufnahmen. Mit <b>↶ Zurück</b> nimmst du Dart für Dart zurück – auch über mehrere Aufnahmen.</>,
+    id: 'spiele', stand: '0.24.0', icon: '🎮', titel: 'Spiele',
+    text: <>501/301, Cricket und Halve-It – allein, mit bis zu 6 Spielern oder bei 501 gegen den <b>Computer</b>. Seid ihr viele, macht <b>🏆 Turnier</b> die Paarungen und führt die Tabelle. Die App rechnet mit und schlägt den Checkout-Weg vor – im Finish-Bereich leuchtet er kurz auf der Scheibe auf. Muss jemand gehen, tippst du bei 501 und Cricket auf seinen Namen: Er ist raus, die anderen spielen weiter. Bei 501 sagt sie auf Wunsch die Punkte an („you require 32“). Ziele wählst du nur im Training – im Spiel zählt einfach, wo der Dart steckt. Konntest du ausmachen, fragt sie kurz, <b>wie viele Darts aufs Doppel</b> gingen – für eine ehrliche Doppelquote. Bei 501/301 stehen unter dem Rest der Average und die letzten drei Aufnahmen. Mit <b>↶ Zurück</b> nimmst du Dart für Dart zurück – auch über mehrere Aufnahmen.</>,
   },
   {
     id: 'liga', stand: '0.7.0', icon: '🏆', titel: 'Liga',
     text: <>Spielst du in einer Liga? Verbinde die App mit deiner Liga (Bayerischer Dart-Verband) oder trag Spieltage selbst ein. Dann bekommst du einen Plan bis zum nächsten Spieltag.</>,
   },
   {
-    id: 'statistik', stand: '0.23.0', icon: '📊', titel: 'Statistik und 💡',
-    text: <>Die <b>Statistik</b> zeigt Average, Doppelquote, Checkout-Quote, deine Doppel im Spiel und dein Trefferbild für deine 3 häufigsten Ziele (weitere Ziele tippst du darunter an). Unter <b>So streust du</b> trennt die App deinen Normalwurf von Verreißern und zeigt, ob die Streuung aus dem Wurf oder vom Hinstellen kommt – oben wählst du <b>Alle</b>, <b>Allein</b> oder <b>In der Gruppe</b>. Darunter steht, <b>was dem Trainer auffällt</b>: ob deine Darts eng oder gestreut liegen, welche Doppel zu dir passen, wie dein 3. Dart ist – jeweils mit Grund und was du probieren kannst. Leuchtet die <b>💡</b>, gibt es einen neuen Hinweis. Oben unter <b>🏆 Bestenliste</b> stehen die Top 10 aller Spieler für 501, 301, Cricket und Halve-It.</>,
+    id: 'statistik', stand: '0.24.0', icon: '📊', titel: 'Statistik und 💡',
+    text: <>Die <b>Statistik</b> zeigt Average, Doppelquote, Checkout-Quote, deine Doppel im Spiel und dein Trefferbild für deine 3 häufigsten Ziele (weitere Ziele tippst du darunter an). Unter <b>So streust du</b> trennt die App deinen Normalwurf von Verreißern und zeigt, ob die Streuung aus dem Wurf oder vom Hinstellen kommt. <b>🎯 Wohin zielen?</b> rechnet mit deiner Streuung aus, welches Triple und welche Doppel sich für dich lohnen, und <b>📉 Verlauf</b> zeigt Woche für Woche, ob du enger wirfst – oben wählst du <b>Alle</b>, <b>Allein</b> oder <b>In der Gruppe</b>. Darunter steht, <b>was dem Trainer auffällt</b>: ob deine Darts eng oder gestreut liegen, welche Doppel zu dir passen, wie dein 3. Dart ist – jeweils mit Grund und was du probieren kannst. Leuchtet die <b>💡</b>, gibt es einen neuen Hinweis. Oben unter <b>🏆 Bestenliste</b> stehen die Top 10 aller Spieler für 501, 301, Cricket und Halve-It.</>,
   },
   {
     id: 'daten', stand: '0.21.0', icon: '💾', titel: 'Deine Daten',

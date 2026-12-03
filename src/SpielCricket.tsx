@@ -2,6 +2,7 @@
 import { NUMMERN, cricketStand, cricketVorschlag, mpr, nutzDerAufnahme, striche, zeichen, zielVon } from './cricket';
 import { EingabeView, useEingabe } from './Eingabe';
 import { dartsVon, aufnahmenVon, neueId, type Aufnahme, type Dart, type Match } from './speicher';
+import { naechsterStarter, rausFuersLeg } from './zugfolge';
 
 interface Props {
   match: Match;
@@ -14,25 +15,25 @@ interface Props {
 
 const hits = (d: Dart[]) => d.map((x) => x.hit);
 
-function standVon(match: Match, legId: string, starter: number, aufnahmen: Aufnahme[]) {
-  const legAuf = aufnahmen.filter((a) => a.legId === legId);
+function standVon(match: Match, l: Match['legs'][number], aufnahmen: Aufnahme[]) {
+  const legAuf = aufnahmen.filter((a) => a.legId === l.id);
   const liste = legAuf.map((a) => ({ hits: hits(a.darts) }));
-  return { legAuf, liste, stand: cricketStand(match.spieler.length, starter, liste, match.variante ?? 'bekommen') };
+  return { legAuf, liste, stand: cricketStand(match.spieler.length, l.starter, liste, match.variante ?? 'bekommen', l.raus) };
 }
 
 export function CricketSpiel({ match, setMatch, aufnahmen, hinzufuegen, letzteEntfernen, onMenu }: Props) {
   const n = match.spieler.length;
   const leg = match.legs[match.legs.length - 1];
-  const { legAuf, liste, stand } = standVon(match, leg.id, leg.starter, aufnahmen);
+  const { legAuf, liste, stand } = standVon(match, leg, aufnahmen);
   const s = stand.amZug;
 
   const siege = match.spieler.map((_, i) =>
-    match.legs.filter((l) => standVon(match, l.id, l.starter, aufnahmen).stand.gewinner === i).length,
+    match.legs.filter((l) => standVon(match, l, aufnahmen).stand.gewinner === i).length,
   );
 
   /** Stand inklusive der gerade getippten Darts. */
   const variante = match.variante ?? 'bekommen';
-  const mitDarts = (d: Dart[]) => cricketStand(n, leg.starter, [...liste, { hits: hits(d) }], variante);
+  const mitDarts = (d: Dart[]) => cricketStand(n, leg.starter, [...liste, { hits: hits(d) }], variante, leg.raus);
 
   const e = useEingabe({
     merken: { name: 'cricket', id: match.id },
@@ -49,8 +50,8 @@ export function CricketSpiel({ match, setMatch, aufnahmen, hinzufuegen, letzteEn
         modus: 'cricket',
         spieler: match.spieler[s],
         legId: leg.id,
-        wert: nutzDerAufnahme(n, leg.starter, liste, h, variante),
-        check: cricketStand(n, leg.starter, [...liste, { hits: h }], variante).gewinner === s,
+        wert: nutzDerAufnahme(n, leg.starter, liste, h, variante, leg.raus),
+        check: cricketStand(n, leg.starter, [...liste, { hits: h }], variante, leg.raus).gewinner === s,
       });
     },
     onZurueckLeer: () => (legAuf.length ? letzteEntfernen((a) => a.legId === leg.id)?.darts ?? null : null),
@@ -60,7 +61,18 @@ export function CricketSpiel({ match, setMatch, aufnahmen, hinzufuegen, letzteEn
 
   // Anzeige mit den schon getippten Darts dieser Aufnahme
   const jetzt = e.darts.length ? mitDarts(e.darts) : stand;
-  const offenAlle = NUMMERN.map((_, i) => jetzt.marks.some((m) => m[i] < 3));
+  const draussen = (i: number) => !!match.raus?.includes(i);
+  const offenAlle = NUMMERN.map((_, i) => jetzt.marks.some((m, j) => !draussen(j) && m[i] < 3));
+  // Spieler mitten im Spiel rausnehmen (Namen antippen)
+  const aktive = match.spieler.filter((_, i) => !draussen(i)).length;
+  function rausnehmen(i: number) {
+    if (n < 2 || draussen(i) || aktive <= 1 || stand.gewinner !== null) return;
+    if (e.darts.length) { alert('Erst die angefangene Aufnahme fertig eintippen.'); return; }
+    const wer = match.spieler[i];
+    if (!confirm(`${wer} aus dem Spiel nehmen?\n\nDie anderen spielen weiter. Was ${wer} bisher geworfen hat, bleibt in der Statistik.`)) return;
+    const legs = match.legs.map((l) => (l.id === leg.id ? { ...l, raus: { ...(l.raus ?? {}), [i]: legAuf.length } } : l));
+    setMatch({ ...match, raus: [...(match.raus ?? []), i], legs });
+  }
   const neueStriche = e.darts.reduce((sum, d) => sum + (striche(d.hit)?.n ?? 0), 0);
 
   const letzte = legAuf[legAuf.length - 1];
@@ -79,7 +91,7 @@ export function CricketSpiel({ match, setMatch, aufnahmen, hinzufuegen, letzteEn
         <tr>
           <th />
           {match.spieler.map((name, i) => (
-            <th key={i} className={'cname' + (am(i) ? ' amzug' : '')}>
+            <th key={i} className={'cname' + (am(i) ? ' amzug' : '') + (draussen(i) ? ' raus' : '')} onClick={() => rausnehmen(i)}>
               {(match.legs.length > 1 || siege.some(Boolean)) && <span className="legs-oben">{siege[i]}</span>}
               {name}
             </th>
@@ -120,8 +132,8 @@ export function CricketSpiel({ match, setMatch, aufnahmen, hinzufuegen, letzteEn
       </thead>
       <tbody>
         {match.spieler.map((name, i) => (
-          <tr key={i} className={i === s && jetzt.gewinner === null ? 'amzug' : ''}>
-            <td className="cname">{name}{match.legs.length > 1 || siege[i] ? <span className="legs"> · {siege[i]}</span> : null}</td>
+          <tr key={i} className={(i === s && jetzt.gewinner === null ? 'amzug' : '') + (draussen(i) ? ' raus' : '')}>
+            <td className="cname" onClick={() => rausnehmen(i)}>{name}{draussen(i) && ' · raus'}{match.legs.length > 1 || siege[i] ? <span className="legs"> · {siege[i]}</span> : null}</td>
             {NUMMERN.map((z, j) => (
               <td key={z} className={'cmark m' + jetzt.marks[i][j] + (offenAlle[j] ? '' : ' zu')}>{zeichen(jetzt.marks[i][j])}</td>
             ))}
@@ -145,7 +157,7 @@ export function CricketSpiel({ match, setMatch, aufnahmen, hinzufuegen, letzteEn
             className="btn gross an"
             onClick={() => {
               e.zuruecksetzen();
-              setMatch({ ...match, legs: [...match.legs, { id: neueId(), starter: (leg.starter + 1) % n, gewinner: null }] });
+              setMatch({ ...match, legs: [...match.legs, { id: neueId(), starter: naechsterStarter(leg.starter, n, match.raus), gewinner: null, raus: rausFuersLeg(match.raus) }] });
             }}
           >
             Nächstes Spiel

@@ -1,3 +1,4 @@
+import { folge, type Raus } from './zugfolge';
 // Regeln für 501 / 301.
 import { points, type Hit } from './board';
 
@@ -49,21 +50,22 @@ export interface LegStand {
 }
 
 /** Spielstand eines Legs aus der Liste der Aufnahmen (abwechselnd, beginnend mit `starter`). */
-export function legStand(spielerZahl: number, starter: number, regeln: X01Regeln, aufnahmen: LegAufnahme[]): LegStand {
+export function legStand(spielerZahl: number, starter: number, regeln: X01Regeln, aufnahmen: LegAufnahme[], raus?: Raus): LegStand {
+  const f = folge(starter, spielerZahl, aufnahmen.length, raus);
   const rest = Array(spielerZahl).fill(regeln.start);
   const darts = Array(spielerZahl).fill(0);
   const punkte = Array(spielerZahl).fill(0);
   let gewinner: number | null = null;
   aufnahmen.forEach((a, k) => {
     if (gewinner !== null) return;
-    const s = (starter + k) % spielerZahl;
+    const s = f[k];
     const e = auswerten(rest[s], a.hits, regeln.doubleOut);
     rest[s] = e.restNachher;
     darts[s] += a.hits.length;
     punkte[s] += e.punkte;
     if (e.check) gewinner = s;
   });
-  return { rest, amZug: (starter + aufnahmen.length) % spielerZahl, gewinner, darts, punkte };
+  return { rest, amZug: f[aufnahmen.length], gewinner, darts, punkte };
 }
 
 /** 3-Dart-Durchschnitt. */

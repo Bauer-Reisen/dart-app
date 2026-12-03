@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ORDER, RADIUS, hitAt, hitPath, polar, sector, segAngle, zielPath,
   type Hit, type Ziel,
@@ -17,7 +17,11 @@ interface Props {
   flash: { hit: Hit; key: number; punkt?: [number, number] } | null;
   /** punkt = getippte Stelle in Bildschirm-Koordinaten der Scheibe */
   onHit: (h: Hit, punkt: [number, number]) => void;
+  /** Finish-Weg: Die Felder leuchten nacheinander kurz auf (neuer key = neu abspielen). */
+  vorschau?: { key: string; ziele: Ziel[] } | null;
 }
+
+const VORSCHAU_MS = 650; // so lange leuchtet jedes Feld des Finish-Wegs
 
 /** Sichtbarer Ausschnitt: Mitte und Größe in Scheiben-Einheiten. */
 interface Ansicht { cx: number; cy: number; w: number; h: number }
@@ -29,7 +33,19 @@ const RAND = 220;       // so weit darf die Mitte von der Scheibenmitte weg
 const vbText = (a: Ansicht) =>
   `${(a.cx - a.w / 2).toFixed(1)} ${(a.cy - a.h / 2).toFixed(1)} ${a.w.toFixed(1)} ${a.h.toFixed(1)}`;
 
-export function Scheibe({ ziel, flash, onHit }: Props) {
+export function Scheibe({ ziel, flash, onHit, vorschau }: Props) {
+  // Finish-Weg nacheinander aufleuchten lassen, danach steht wieder nur das erste Ziel
+  const [schritt, setSchritt] = useState(-1);
+  const vKey = vorschau && vorschau.ziele.length >= 2 ? vorschau.key : null;
+  useEffect(() => {
+    if (!vKey || !vorschau) { setSchritt(-1); return; }
+    const n = vorschau.ziele.length;
+    const timer = [...Array(n + 1)].map((_, i) => setTimeout(() => setSchritt(i < n ? i : -1), 250 + i * VORSCHAU_MS));
+    return () => { timer.forEach(clearTimeout); setSchritt(-1); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vKey]);
+  const leuchtet = schritt >= 0 && vorschau ? vorschau.ziele[schritt] : null;
+
   const g = useRef<SVGGElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const rot = 0; // nie drehen: die Scheibe sieht immer aus wie in echt
@@ -154,7 +170,8 @@ export function Scheibe({ ziel, flash, onHit }: Props) {
         {felder}
         <circle r={RADIUS.SB} fill={FARBE.gruen} />
         <circle r={RADIUS.DB} fill={FARBE.rot} />
-        <path d={zielPath(ziel)} className="zielrand" />
+        {!leuchtet && <path d={zielPath(ziel)} className="zielrand" />}
+        {leuchtet && <path key={schritt} d={zielPath(leuchtet)} className="vorschau-feld" />}
         {fp && <path key={flash!.key} d={fp} className="flash" fillRule="evenodd" />}
         {flash?.punkt && <circle key={'p' + flash.key} cx={flash.punkt[0]} cy={flash.punkt[1]} r={4} className="tipp-punkt" />}
         {zahlen}

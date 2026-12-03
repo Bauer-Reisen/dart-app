@@ -122,6 +122,7 @@ export interface X01Leg {
   starter: number;
   gewinner: number | null;
   reste?: number[]; // Doppeltraining "Finish": Rest je Runde
+  raus?: Record<number, number>; // Spieler-Nr → ab dieser Aufnahme nicht mehr dabei (rausgenommen)
 }
 
 export interface Match {
@@ -136,6 +137,7 @@ export interface Match {
   computer?: { platz: number; avg: number }; // 501 gegen den Computer
   legsZiel?: number; // Match endet, wenn jemand so viele Legs hat (fehlt = offen)
   turnier?: { id: string; partie: string; runde: string }; // Partie aus einem Turnier
+  raus?: number[]; // Spieler, die mitten im Spiel rausgenommen wurden (auch in späteren Legs nicht mehr dabei)
 }
 export type X01Match = Match;
 

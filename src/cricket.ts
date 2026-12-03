@@ -1,3 +1,4 @@
+import { folge, type Raus } from './zugfolge';
 // Regeln für Cricket (15–20 und Bull, mit Punkten).
 import type { Hit, Ziel } from './board';
 
@@ -51,9 +52,9 @@ function anwenden(st: CricketStand, s: number, idx: number, n: number, variante:
   return nutzbar;
 }
 
-function gewonnen(st: CricketStand, s: number, variante: CricketVariante): boolean {
+function gewonnen(st: CricketStand, s: number, variante: CricketVariante, raus?: Raus): boolean {
   if (!st.marks[s].every((x) => x >= 3)) return false;
-  return st.punkte.every((p, j) => j === s || (variante === 'vergeben' ? st.punkte[s] <= p : st.punkte[s] >= p));
+  return st.punkte.every((p, j) => j === s || raus?.[j] !== undefined || (variante === 'vergeben' ? st.punkte[s] <= p : st.punkte[s] >= p));
 }
 
 /** Spielstand aus allen Aufnahmen (abwechselnd, beginnend mit `starter`). */
@@ -62,7 +63,9 @@ export function cricketStand(
   starter: number,
   aufnahmen: { hits: Hit[] }[],
   variante: CricketVariante = 'bekommen',
+  raus?: Raus,
 ): CricketStand {
+  const f = folge(starter, spielerZahl, aufnahmen.length, raus);
   const st: CricketStand = {
     marks: Array.from({ length: spielerZahl }, () => Array(7).fill(0)),
     punkte: Array(spielerZahl).fill(0),
@@ -72,26 +75,26 @@ export function cricketStand(
     nutz: Array(spielerZahl).fill(0),
   };
   aufnahmen.forEach((a, k) => {
-    const s = (starter + k) % spielerZahl;
+    const s = f[k];
     for (const h of a.hits) {
       if (st.gewinner !== null) return;
       st.darts[s]++;
       const x = striche(h);
       if (x) anwenden(st, s, x.idx, x.n, variante);
-      if (gewonnen(st, s, variante)) st.gewinner = s;
+      if (gewonnen(st, s, variante, raus)) st.gewinner = s;
     }
   });
-  st.amZug = (starter + aufnahmen.length) % spielerZahl;
+  st.amZug = f[aufnahmen.length];
   return st;
 }
 
 /** Nützliche Striche einer einzelnen Aufnahme (für die Statistik). */
 export function nutzDerAufnahme(
-  spielerZahl: number, starter: number, vorher: { hits: Hit[] }[], hits: Hit[], variante: CricketVariante = 'bekommen',
+  spielerZahl: number, starter: number, vorher: { hits: Hit[] }[], hits: Hit[], variante: CricketVariante = 'bekommen', raus?: Raus,
 ): number {
-  const s = (starter + vorher.length) % spielerZahl;
-  const a = cricketStand(spielerZahl, starter, vorher, variante).nutz[s];
-  const b = cricketStand(spielerZahl, starter, [...vorher, { hits }], variante).nutz[s];
+  const s = folge(starter, spielerZahl, vorher.length, raus)[vorher.length];
+  const a = cricketStand(spielerZahl, starter, vorher, variante, raus).nutz[s];
+  const b = cricketStand(spielerZahl, starter, [...vorher, { hits }], variante, raus).nutz[s];
   return b - a;
 }
 

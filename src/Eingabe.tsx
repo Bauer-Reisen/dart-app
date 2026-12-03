@@ -189,9 +189,11 @@ interface ViewProps {
   tipp?: TippQuelle;
   /** Training und Übungen: ⏱-Timer (5/10/15 Min.). */
   uhr?: UhrOpts;
+  /** 501/301: Finish-Weg auf der Scheibe kurz nacheinander zeigen. */
+  vorschau?: { key: string; ziele: Ziel[] } | null;
 }
 
-export function EingabeView({ e, onMenu, kopfInfo, oben, snackText, overlay, tipp, uhr }: ViewProps) {
+export function EingabeView({ e, onMenu, kopfInfo, oben, snackText, overlay, tipp, uhr, vorschau }: ViewProps) {
   const sichtbar = e.darts.length ? e.darts : e.zuletzt ?? [];
   const t = useTipp(tipp, e.ziel);
   const u = useUhr(uhr);
@@ -242,7 +244,7 @@ export function EingabeView({ e, onMenu, kopfInfo, oben, snackText, overlay, tip
       <main className="flaeche">
         {/* Zurück: links oben neben der Scheibe, nicht bei Zahlen oder Tabelle */}
         <button className="zurueck" onClick={onMenu} aria-label="Zurück zum Menü">←</button>
-        <Scheibe ziel={e.ziel} flash={e.flash} onHit={e.treffer} />
+        <Scheibe ziel={e.ziel} flash={e.flash} onHit={e.treffer} vorschau={vorschau} />
         {e.flash && <div key={e.flash.key} className="ansage">{hitLabelLang(e.flash.hit)}</div>}
         {e.ersetzen !== null && <div className="hinweis-oben">Tippe das richtige Feld für Dart {e.ersetzen + 1}</div>}
       </main>
